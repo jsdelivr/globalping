@@ -1057,15 +1057,6 @@ components:
       description: Represents a `finished` DNS test with `trace` disabled.
       allOf:
         - $ref: 'schemas.yaml#/components/schemas/BaseFinishedTestResult'
-        - type: object
-          required:
-            - statusCode
-            - statusCodeName
-          properties:
-            statusCode:
-              $ref: 'schemas.yaml#/components/schemas/DnsStatusCode'
-            statusCodeName:
-              $ref: 'schemas.yaml#/components/schemas/DnsStatusCodeName'
         - $ref: 'schemas.yaml#/components/schemas/DnsTestHopResult'
     FinishedTraceDnsTestResult:
       title: FinishedTraceDnsTestResult
@@ -1084,10 +1075,16 @@ components:
     DnsTestHopResult:
       type: object
       required:
+        - statusCode
+        - statusCodeName
         - resolver
         - answers
         - timings
       properties:
+        statusCode:
+          $ref: 'schemas.yaml#/components/schemas/DnsStatusCode'
+        statusCodeName:
+          $ref: 'schemas.yaml#/components/schemas/DnsStatusCodeName'
         resolver:
           type: string
           description: The hostname or IP of the resolver that answered the query.
