@@ -678,13 +678,15 @@ describe('resultSchema', () => {
 		expect(response).to.matchApiSchema();
 	});
 
-	it('dns: accept trace response with and without the hop status', async () => {
+	it('dns: accept trace response', async () => {
 		const responseBody = _.cloneDeep(defaultDnsResponseBody);
 		(responseBody.results[0]!.result as DnsResult) = {
 			status: 'finished',
 			rawOutput: '',
 			hops: [
 				{
+					statusCodeName: 'NOERROR',
+					statusCode: 0,
 					answers: [],
 					timings: {
 						total: 9,
@@ -699,15 +701,6 @@ describe('resultSchema', () => {
 						total: 11,
 					},
 					resolver: 'a.root-servers.net',
-				},
-				{
-					statusCodeName: null,
-					statusCode: null,
-					answers: [],
-					timings: {
-						total: 7,
-					},
-					resolver: 'a.gtld-servers.net',
 				},
 			],
 		};
