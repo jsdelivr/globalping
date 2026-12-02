@@ -1434,7 +1434,7 @@ components:
       enum:
         - RSA
         - EC
-        - 'null'
+        - null
       description: The type of the used key, or `null` for unrecognized types.
     TlsCertificateIssuer:
       type: object
