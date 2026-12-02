@@ -434,7 +434,10 @@ components:
           maximum: 65535
           default: 53
         ipVersion:
-          $ref: 'schemas.yaml#/components/schemas/IpVersion'
+          allOf:
+            - $ref: 'schemas.yaml#/components/schemas/IpVersion'
+            - description: |
+                EXPERIMENTAL: The IP version to use. Only allowed if the resolver is a hostname.
         trace:
           type: boolean
           description: |
