@@ -28,7 +28,7 @@ describe('index file', () => {
 	beforeEach(async () => {
 		sandbox.resetHistory();
 		await td.replaceEsm('node:cluster', null, cluster);
-		await td.replaceEsm('node:fs/promises', { readFile, writeFile: sandbox.stub() });
+		await td.replaceEsm('node:fs/promises', { readFile, writeFile: sandbox.stub(), rename: sandbox.stub(), rm: sandbox.stub() });
 	});
 
 	after(() => {
