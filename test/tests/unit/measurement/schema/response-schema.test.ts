@@ -533,6 +533,28 @@ describe('resultSchema', () => {
 		sandbox.reset();
 	});
 
+	it('ping: validates finished results alongside offline results in API responses', async () => {
+		const ping = defaultPingResponseBody.results[0]!;
+		const offline = { probe: ping.probe, result: { status: 'offline', rawOutput: '' } };
+		const responseBody = { ...defaultPingResponseBody, probesCount: 2, results: [ ping, offline ] };
+		getResponseBody.returns(responseBody);
+
+		const validResponse = await request(mockServer).get('/v1/measurements/measurement-id');
+		expect(validResponse).to.matchApiSchema();
+
+		const http = defaultHttpResponseBody.results[0]!;
+		getResponseBody.returns({ ...responseBody, results: [ http, offline ] });
+
+		const invalidResponse = await request(mockServer).get('/v1/measurements/measurement-id');
+		const consoleError = sandbox.stub(console, 'error');
+
+		try {
+			expect(() => expect(invalidResponse).to.matchApiSchema()).to.throw();
+		} finally {
+			consoleError.restore();
+		}
+	});
+
 	for (const { type, results } of [ defaultPingResponseBody, defaultTracerouteResponseBody, defaultMtrResponseBody, defaultHttpResponseBody ]) {
 		it(`${type}: validates resolvedAddress as a nullable IP address`, () => {
 			const result = { ...results[0]!.result };
@@ -668,6 +690,41 @@ describe('resultSchema', () => {
 				total: 210,
 			},
 			resolver: '8.8.8.8',
+		};
+
+		getResponseBody.returns(responseBody);
+
+		const response = await request(mockServer).get('/v1/measurements/measurement-id');
+
+		Joi.assert(responseBody.results[0]?.result, dnsResultSchema);
+		expect(response).to.matchApiSchema();
+	});
+
+	it('dns: accept trace response', async () => {
+		const responseBody = _.cloneDeep(defaultDnsResponseBody);
+		(responseBody.results[0]!.result as DnsResult) = {
+			status: 'finished',
+			rawOutput: '',
+			hops: [
+				{
+					statusCodeName: 'NOERROR',
+					statusCode: 0,
+					answers: [],
+					timings: {
+						total: 9,
+					},
+					resolver: '8.8.8.8',
+				},
+				{
+					statusCodeName: 'NXDOMAIN',
+					statusCode: 3,
+					answers: [],
+					timings: {
+						total: 11,
+					},
+					resolver: 'a.root-servers.net',
+				},
+			],
 		};
 
 		getResponseBody.returns(responseBody);
@@ -883,6 +940,17 @@ describe('resultSchema', () => {
 			result.timings![timing] = -1;
 			expect(httpResultSchema.validate(result).error, timing).to.not.be.undefined;
 		}
+	});
+
+	it('http: rejects a null download timing on finished probe results', () => {
+		const result = _.cloneDeep(defaultHttpResponseBody.results[0]!.result);
+		result.timings!.download = null;
+		const message = { measurementId: 'measurement-id', testId: 'test-id', result };
+
+		expect(resultSchema.validate(message).error).to.not.be.undefined;
+
+		result.status = 'failed';
+		Joi.assert(message, resultSchema);
 	});
 
 	it('ping: rejects negative timing stats', () => {

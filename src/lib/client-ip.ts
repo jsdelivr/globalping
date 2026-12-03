@@ -1,9 +1,7 @@
 import { IncomingMessage } from 'node:http';
-import { isIP } from 'node:net';
+import { isIP, isIPv6, SocketAddress } from 'node:net';
 import proxyaddr from 'proxy-addr';
 import config from 'config';
-
-const ipv4MappedPattern = /^::ffff:/i;
 
 const trustedProxies = config.get<string[]>('server.trustedProxies');
 const fastlySharedSecret = config.get<string>('server.fastlySharedSecret');
@@ -26,7 +24,13 @@ const getSingleHeaderValue = (value: string | string[] | undefined) => {
 };
 
 const normalizeIp = (ip: string) => {
-	return ipv4MappedPattern.test(ip) ? ip.slice(7) : ip;
+	if (!isIPv6(ip)) {
+		return ip;
+	}
+
+	// Strip the zone before parsing to avoid truncating long IPv6 literals.
+	const { address } = new SocketAddress({ address: ip.replace(/%.*/, ''), family: 'ipv6' });
+	return /^::ffff:(\d+(?:\.\d+){3})$/.exec(address)?.[1] ?? ip;
 };
 
 const getFastlyClientIp = (req: IncomingMessage) => {
@@ -64,5 +68,6 @@ export const getIpFromRequest = (req: IncomingMessage) => {
 		return normalizeIp(fastlyClientIp);
 	}
 
-	return normalizeIp(proxyaddr(req, trustPredicate));
+	const ip = proxyaddr(req, (address, index) => isIP(address) !== 0 && trustPredicate(address, index));
+	return normalizeIp(ip && isIP(ip) ? ip : req.socket.remoteAddress ?? '');
 };
