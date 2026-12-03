@@ -154,7 +154,10 @@ export const httpResultSchema = Joi.object<HttpResult>({
 	truncated: Joi.boolean(),
 	statusCode: Joi.number().integer().min(0).allow(null),
 	statusCodeName: Joi.string().max(1024).allow('', null),
-	timings: Joi.object().max(1024).pattern(Joi.string().max(1024), Joi.number().integer().min(0).allow(null)),
+	timings: Joi.object().max(1024).pattern(Joi.string().max(1024), Joi.number().integer().min(0).allow(null)).when('status', {
+		is: 'finished',
+		then: Joi.object({ download: Joi.number().integer().min(0) }),
+	}),
 	tls: Joi.object({
 		authorized: Joi.boolean().required(),
 		protocol: Joi.string().max(1024).allow(null).required(),

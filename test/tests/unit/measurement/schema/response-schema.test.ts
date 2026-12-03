@@ -942,6 +942,17 @@ describe('resultSchema', () => {
 		}
 	});
 
+	it('http: rejects a null download timing on finished probe results', () => {
+		const result = _.cloneDeep(defaultHttpResponseBody.results[0]!.result);
+		result.timings!.download = null;
+		const message = { measurementId: 'measurement-id', testId: 'test-id', result };
+
+		expect(resultSchema.validate(message).error).to.not.be.undefined;
+
+		result.status = 'failed';
+		Joi.assert(message, resultSchema);
+	});
+
 	it('ping: rejects negative timing stats', () => {
 		for (const stat of [ 'min', 'max', 'avg' ] as const) {
 			const result = _.cloneDeep(defaultPingResponseBody.results[0]!.result);
