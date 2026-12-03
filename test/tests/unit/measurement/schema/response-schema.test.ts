@@ -533,6 +533,28 @@ describe('resultSchema', () => {
 		sandbox.reset();
 	});
 
+	it('ping: validates finished results alongside offline results in API responses', async () => {
+		const ping = defaultPingResponseBody.results[0]!;
+		const offline = { probe: ping.probe, result: { status: 'offline', rawOutput: '' } };
+		const responseBody = { ...defaultPingResponseBody, probesCount: 2, results: [ ping, offline ] };
+		getResponseBody.returns(responseBody);
+
+		const validResponse = await request(mockServer).get('/v1/measurements/measurement-id');
+		expect(validResponse).to.matchApiSchema();
+
+		const http = defaultHttpResponseBody.results[0]!;
+		getResponseBody.returns({ ...responseBody, results: [ http, offline ] });
+
+		const invalidResponse = await request(mockServer).get('/v1/measurements/measurement-id');
+		const consoleError = sandbox.stub(console, 'error');
+
+		try {
+			expect(() => expect(invalidResponse).to.matchApiSchema()).to.throw();
+		} finally {
+			consoleError.restore();
+		}
+	});
+
 	for (const { type, results } of [ defaultPingResponseBody, defaultTracerouteResponseBody, defaultMtrResponseBody, defaultHttpResponseBody ]) {
 		it(`${type}: validates resolvedAddress as a nullable IP address`, () => {
 			const result = { ...results[0]!.result };
