@@ -5,7 +5,7 @@ import apmAgent from 'elastic-apm-node';
 import { koa as koaElasticUtils } from 'elastic-apm-utils';
 import './apm-filter.js';
 import json from 'koa-json';
-import Router from '@koa/router';
+import { Router } from '@koa/router';
 import conditionalGet from 'koa-conditional-get';
 import compress from 'koa-compress';
 import responseTime from 'koa-response-time';
