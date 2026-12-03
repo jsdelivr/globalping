@@ -17,7 +17,9 @@ import { scopedLogger } from '../../src/lib/logger.js';
 const logger = scopedLogger('e2e-setup');
 const dbClients = [ dashboardClient, measurementStoreClient, timeSeriesClient ];
 
-before(async () => {
+before(async function () {
+	this.timeout(60000);
+
 	chai.use(await chaiOas({ specPath: path.join(fileURLToPath(new URL('.', import.meta.url)), '../../public/v1/spec.yaml') }));
 
 	await docker.removeProbeContainer();
@@ -45,6 +47,7 @@ afterEach(async function () {
 	}
 
 	logger.warn(`Test "${this.currentTest?.title ?? '<unknown>'}" failed and will be retried. Performing environment reset.`);
+	this.timeout(60000);
 
 	try {
 		await docker.stopProbeContainer({ kill: false });
