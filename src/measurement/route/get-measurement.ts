@@ -12,8 +12,7 @@ const handle = async (ctx: ExtendedContext): Promise<void> => {
 	const { id } = ctx.params;
 
 	if (!id || !/^[a-zA-Z0-9]+$/.test(id)) {
-		ctx.status = 400;
-		return;
+		throw notFound();
 	}
 
 	await checkGetMeasurementRateLimit(ctx);

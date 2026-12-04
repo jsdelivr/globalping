@@ -52,12 +52,13 @@ describe('Get measurement', () => {
 				});
 		});
 
-		it('should respond with a 400 for an invalid id format', async () => {
+		it('should respond 404 for an invalid id format', async () => {
 			await requestAgent
 				.get('/v1/measurements/invalid-id-123')
-				.expect(400)
+				.expect(404)
 				.expect((response) => {
-					expect(response.body.error.type).to.equal('bad_request');
+					expect(response.body.error.type).to.equal('not_found');
+					expect(response).to.matchApiSchema();
 				});
 		});
 	});
