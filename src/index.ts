@@ -45,9 +45,7 @@ if (cluster.isPrimary) {
 		}
 	}
 
-	if (process.env['NODE_ENV'] !== 'test') {
-		startRuntimeFileRefresh();
-	}
+	startRuntimeFileRefresh();
 
 	cluster.on('exit', (worker, code, signal) => {
 		logger.error(`Worker ${worker.process.pid!} died with code ${code} and signal ${signal}.`);

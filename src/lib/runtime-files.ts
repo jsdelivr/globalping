@@ -1,5 +1,6 @@
 import cluster, { type Worker } from 'node:cluster';
 import process from 'node:process';
+import { setTimeout } from 'node:timers';
 import { populateMemList as loadIpList, populateNightwatchList, queryCloudflareRanges, updateList as updateIpList, updateNightwatchList } from './malware/ip.js';
 import { populateMemList as loadDomainList, updateList as updateDomainList } from './malware/domain.js';
 import { populateMemList as loadCloudRanges, updateIpRangeFiles } from './cloud-ip-ranges.js';
