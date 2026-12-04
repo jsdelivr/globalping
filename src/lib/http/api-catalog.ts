@@ -1,5 +1,5 @@
 import type { ParameterizedContext } from 'koa';
-import type Router from '@koa/router';
+import type { Router } from '@koa/router';
 
 const handle = (options: ApiCatalogOptions) => (ctx: ParameterizedContext): void => {
 	ctx.set('Content-Type', 'application/linkset+json; profile="https://www.rfc-editor.org/info/rfc9727"; charset=utf-8');

@@ -11,7 +11,7 @@ const notFound = () => createHttpError(404, `Couldn't find the requested measure
 const handle = async (ctx: ExtendedContext): Promise<void> => {
 	const { id } = ctx.params;
 
-	if (!id) {
+	if (!id || !/^[a-zA-Z0-9]+$/.test(id)) {
 		ctx.status = 400;
 		return;
 	}
@@ -48,5 +48,5 @@ const handle = async (ctx: ExtendedContext): Promise<void> => {
 };
 
 export const registerGetMeasurementRoute = (router: ExtendedRouter): void => {
-	router.get('/measurements/:id', '/measurements/:id([a-zA-Z0-9]+)', handle);
+	router.get('/measurements/:id', '/measurements/:id', handle);
 };
