@@ -26,6 +26,9 @@ describe('parseHandshakeQuery', () => {
 		expect(result).to.deep.equal({
 			version: '0.52.0',
 			nodeVersion: 'v18.17.0',
+			imageNodeVersion: null,
+			debianVersion: null,
+			arch: null,
 			totalMemory: 1000000000,
 			totalDiskSize: 2000,
 			availableDiskSpace: 1000,
@@ -169,6 +172,29 @@ describe('parseHandshakeQuery', () => {
 		it('defaults to null when the key is omitted', () => {
 			const { adoptionToken: _unused, ...rest } = validQuery;
 			expect(parseHandshakeQuery(rest).adoptionToken).to.equal(null);
+		});
+	});
+
+	describe('imageNodeVersion, debianVersion and arch', () => {
+		it('passes valid values through', () => {
+			const result = parseHandshakeQuery({ ...validQuery, imageNodeVersion: 'v22.23.4', debianVersion: '12.15', arch: 'arm64' });
+			expect(result.imageNodeVersion).to.equal('v22.23.4');
+			expect(result.debianVersion).to.equal('12.15');
+			expect(result.arch).to.equal('arm64');
+		});
+
+		it('defaults to null when sent as literal "undefined"', () => {
+			const result = parseHandshakeQuery({ ...validQuery, imageNodeVersion: 'undefined', debianVersion: 'undefined', arch: 'undefined' });
+			expect(result.imageNodeVersion).to.equal(null);
+			expect(result.debianVersion).to.equal(null);
+			expect(result.arch).to.equal(null);
+		});
+
+		it('falls back to null instead of rejecting invalid values', () => {
+			const result = parseHandshakeQuery({ ...validQuery, imageNodeVersion: 'lts', debianVersion: 'trixie/sid', arch: [ 'x64', 'arm' ] });
+			expect(result.imageNodeVersion).to.equal(null);
+			expect(result.debianVersion).to.equal(null);
+			expect(result.arch).to.equal(null);
 		});
 	});
 
