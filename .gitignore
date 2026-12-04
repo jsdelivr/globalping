@@ -11,6 +11,9 @@ config/local*
 data/redis
 data/DOMAIN_BLACKLIST.json
 data/IP_BLACKLIST.json
+data/NETAPI_NIGHTWATCH.json
+data/CLOUD_IP_RANGES.json
+data/*.tmp
 data/AWS_IP_RANGES.json
 data/GCP_IP_RANGES.json
 data/AZURE_IP_RANGES.json

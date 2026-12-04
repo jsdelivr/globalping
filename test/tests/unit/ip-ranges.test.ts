@@ -1,8 +1,10 @@
-import { writeFile, readFile } from 'node:fs/promises';
+import { rejects } from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import nock from 'nock';
 import { expect } from 'chai';
 import { updateIpRangeFiles, sources, populateMemList, getCloudTags } from '../../../src/lib/cloud-ip-ranges.js';
+import { populateCloudIpRangesList } from '../../utils/populate-static-files.js';
 
 const mockDataPath = path.join(path.resolve(), 'test/mocks/cloud-ip-ranges');
 const gcpMockRanges = await readFile(path.join(mockDataPath, 'nock-gcp.json'), 'utf8');
@@ -15,29 +17,56 @@ const azureUrl = new URL(sources.azure.url);
 const ociUrl = new URL(sources.oci.url);
 
 describe('cloud ip ranges', () => {
-	before(() => {
-		nock(gcpUrl.origin).get(gcpUrl.pathname).reply(200, gcpMockRanges);
+	const mockCloudRanges = (gcp: nock.Body, oci: nock.Body, azure: nock.Body = azureMockRanges) => {
+		nock(gcpUrl.origin).get(gcpUrl.pathname).reply(200, gcp);
 		nock(awsUrl.origin).get(awsUrl.pathname).reply(200, awsMockRanges);
-		nock(azureUrl.origin).get(azureUrl.pathname).reply(200, azureMockRanges);
-		nock(ociUrl.origin).get(ociUrl.pathname).reply(200, ociMockRanges);
-	});
+		nock(azureUrl.origin).get(azureUrl.pathname).reply(200, azure);
+		nock(ociUrl.origin).get(ociUrl.pathname).reply(200, oci);
+	};
 
 	after(() => {
 		nock.cleanAll();
 	});
 
 	describe('updateList', () => {
-		const gcpFilePath = path.join(path.resolve(), sources.gcp.file);
+		afterEach(populateCloudIpRangesList);
 
-		it('should override blacklist file', async () => {
-			// Reset the file
-			await writeFile(gcpFilePath, '', { encoding: 'utf8' });
+		const gcpWithoutRange = () => {
+			const gcp = JSON.parse(gcpMockRanges) as { prefixes: { ipv4Prefix?: string }[] };
+			gcp.prefixes = gcp.prefixes.filter(prefix => prefix.ipv4Prefix !== '34.104.116.0/24');
+			return gcp;
+		};
 
-			const preFile = await readFile(gcpFilePath, 'utf8').catch(() => null);
+		it('should replace previously loaded ranges', async () => {
+			mockCloudRanges(gcpWithoutRange(), ociMockRanges);
 			await updateIpRangeFiles();
-			const postFile = await readFile(gcpFilePath, 'utf8');
+			await populateMemList();
 
-			expect(preFile).to.not.equal(postFile);
+			expect(getCloudTags('34.104.116.1')).to.deep.equal([]);
+		});
+
+		it('should retain the full previous snapshot when one provider has no ranges', async () => {
+			mockCloudRanges(gcpWithoutRange(), { regions: [{ region: 'us-ashburn-1', cidrs: [] }] });
+			await rejects(updateIpRangeFiles(), /Invalid OCI IP ranges/);
+			await populateMemList();
+
+			expect(getCloudTags('34.104.116.1')).to.deep.equal([ 'gcp-europe-central2', 'gcp' ]);
+			expect(getCloudTags('129.80.0.0')).to.deep.equal([ 'oci-us-ashburn-1', 'oci' ]);
+		});
+
+		it('should retain the full previous snapshot when a regional Azure entry is malformed', async () => {
+			mockCloudRanges(gcpWithoutRange(), ociMockRanges, {
+				values: [
+					{ properties: { region: 'eastus', addressPrefixes: [ '42.0.0.0/24' ] } },
+					{ properties: { addressPrefixes: [ '20.215.0.0/24' ] } },
+				],
+			});
+
+			await rejects(updateIpRangeFiles(), /Invalid Azure IP ranges/);
+			await populateMemList();
+
+			expect(getCloudTags('34.104.116.1')).to.deep.equal([ 'gcp-europe-central2', 'gcp' ]);
+			expect(getCloudTags('20.215.0.64')).to.deep.equal([ 'azure-polandcentral', 'azure' ]);
 		});
 	});
 

@@ -17,6 +17,7 @@ describe('index file', () => {
 	let persistentRedis: RedisClient;
 
 	const readFile = sandbox.stub().resolves('commitHash');
+	const startRuntimeFileRefresh = sandbox.stub();
 
 	before(async () => {
 		redis = getRedisClient();
@@ -28,7 +29,8 @@ describe('index file', () => {
 	beforeEach(async () => {
 		sandbox.resetHistory();
 		await td.replaceEsm('node:cluster', null, cluster);
-		await td.replaceEsm('node:fs/promises', { readFile, writeFile: sandbox.stub() });
+		await td.replaceEsm('node:fs/promises', { readFile, writeFile: sandbox.stub(), rename: sandbox.stub(), rm: sandbox.stub() });
+		await td.replaceEsm('../../../src/lib/runtime-files.ts', { startRuntimeFileRefresh, watchRuntimeFileRefresh: sandbox.stub() });
 	});
 
 	after(() => {
@@ -57,6 +59,7 @@ describe('index file', () => {
 		await import('../../../src/index.js');
 
 		expect(cluster.fork.callCount).to.equal(config.get<number>('server.processes'));
+		expect(startRuntimeFileRefresh.calledOnce).to.be.true;
 	});
 
 	it('master should flush non-persistent redis if commits hashes do not match', async () => {

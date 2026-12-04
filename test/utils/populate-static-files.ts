@@ -5,8 +5,11 @@ import AdmZip from 'adm-zip';
 import {
 	sourceList as ipSourceList,
 	populateMemList as populateMemIpList,
+	populateNightwatchList,
 	updateList as updateListIp,
+	updateNightwatchList,
 	cloudflareRangesUrl,
+	queryCloudflareRanges,
 } from '../../src/lib/malware/ip.js';
 import {
 	sourceList as domainSourceList,
@@ -45,10 +48,12 @@ export const populateIpList = async (): Promise<void> => {
 	}
 
 	const cloudflareUrl = new URL(cloudflareRangesUrl);
-	nock(cloudflareUrl.origin).get(cloudflareUrl.pathname).reply(200, { result: { ipv4_cidrs: [], ipv6_cidrs: [] } });
+	nock(cloudflareUrl.origin).get(cloudflareUrl.pathname).reply(200, { result: { ipv4_cidrs: [ '1.1.1.0/24' ], ipv6_cidrs: [ '2606:4700::/32' ] } });
+	nock('https://download.jsdelivr.com').get('/NETAPI_NIGHTWATCH.txt').reply(200, '100.11.12.17\n');
 
-	await updateListIp();
-	await populateMemIpList();
+	const cloudflare = queryCloudflareRanges();
+	await Promise.all([ updateListIp(cloudflare), updateNightwatchList(cloudflare) ]);
+	await Promise.all([ populateMemIpList(), populateNightwatchList() ]);
 };
 
 export const populateDomainList = async (): Promise<void> => {

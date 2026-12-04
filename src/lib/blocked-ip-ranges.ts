@@ -1,7 +1,8 @@
-import { writeFile, readFile } from 'node:fs/promises';
-import got from 'got';
+import { readFile } from 'node:fs/promises';
 import { IPRangeList } from 'ip-range-list';
 import { fromProjectRoot } from './paths.js';
+import { downloadDataFile, writeDataFile } from './data-file.js';
+import * as scheduler from './scheduler.js';
 
 type Source = {
 	url: string;
@@ -17,46 +18,32 @@ export const sources: Record<'appleRelay', Source> = {
 	},
 };
 
-const query = async (url: string): Promise<string> => {
-	const result = await got(url, {
-		timeout: { request: 10000 },
-	}).text();
+const parseAppleRelayList = async (csv: string) => {
+	const next = new IPRangeList();
+	const rows = csv.trim().split(/\r?\n/);
 
-	return result;
-};
+	await scheduler.forEach(rows, (line) => {
+		const [ cidr ] = line.split(',', 1);
 
-const populateAppleRelayList = async (newBlockedIpRanges: IPRangeList) => {
-	const appleRelaySource = sources.appleRelay;
-	const filePath = fromProjectRoot(appleRelaySource.file);
-	const csv = await readFile(filePath, 'utf8');
-
-	csv.split('\n').forEach((line) => {
-		const [ range ] = line.split(',');
-
-		if (!range) {
-			return;
+		if (!cidr || /\/0+$/.test(cidr) || !/^(?:[^,]*,){4}[^,]*$/.test(line)) {
+			throw new Error('Invalid Apple Private Relay IP range row');
 		}
 
-		newBlockedIpRanges.addSubnet(range);
+		next.addSubnet(cidr);
 	});
+
+	return next;
 };
 
 export const populateMemList = async (): Promise<void> => {
-	const newBlockedIpRanges = new IPRangeList();
-
-	await Promise.all([
-		populateAppleRelayList(newBlockedIpRanges),
-	]);
-
-	blockedIpRanges = newBlockedIpRanges;
+	blockedIpRanges = await parseAppleRelayList(await readFile(fromProjectRoot(sources.appleRelay.file), 'utf8'));
 };
 
-export const updateBlockedIpRangesFiles = async (): Promise<void> => {
-	await Promise.all(Object.values(sources).map(async (source) => {
-		const response = await query(source.url);
-		const filePath = fromProjectRoot(source.file);
-		await writeFile(filePath, response, 'utf8');
-	}));
+export const updateBlockedIpRangesFiles = async (): Promise<boolean> => {
+	const source = sources.appleRelay;
+	const csv = (await downloadDataFile(source.url)).toString();
+	await parseAppleRelayList(csv);
+	return writeDataFile(fromProjectRoot(source.file), csv);
 };
 
 export const isIpBlocked = (ip: string) => blockedIpRanges.contains(ip);

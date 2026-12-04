@@ -8,6 +8,7 @@ import { initPersistentRedisClient } from './lib/redis/persistent-client.js';
 import { flushRedisCache } from './lib/flush-redis-cache.js';
 import { MasterTermListener } from './lib/term-listener.js';
 import { initIPC } from './lib/ipc/ipc-master.js';
+import { startRuntimeFileRefresh, watchRuntimeFileRefresh } from './lib/runtime-files.js';
 
 const logger = scopedLogger('index');
 const port = process.env['PORT'] ?? config.get<number>('server.port');
@@ -15,6 +16,8 @@ const workerCount = config.get<number>('server.processes');
 
 const workerFn = async () => {
 	const { httpServer } = await createServer();
+	const stopWatching = watchRuntimeFileRefresh();
+	httpServer.once('close', stopWatching);
 
 	httpServer.listen(port, () => {
 		logger.info(`Application started at http://localhost:${port}`);
@@ -41,6 +44,8 @@ if (cluster.isPrimary) {
 			cluster.fork();
 		}
 	}
+
+	startRuntimeFileRefresh();
 
 	cluster.on('exit', (worker, code, signal) => {
 		logger.error(`Worker ${worker.process.pid!} died with code ${code} and signal ${signal}.`);
