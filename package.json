@@ -7,7 +7,7 @@
 	"dependencies": {
 		"@elastic/elasticsearch": "^9.5.1",
 		"@isaacs/ttlcache": "^2.1.5",
-		"@koa/router": "^13.1.1",
+		"@koa/router": "^15.7.1",
 		"@martin-kolarik/batch-queue": "^1.1.1",
 		"@maxmind/geoip2-node": "^7.1.0",
 		"@node-rs/xxhash": "^1.7.8",
@@ -76,7 +76,6 @@
 		"@types/dockerode": "^4.0.2",
 		"@types/http-errors": "^2.0.5",
 		"@types/koa": "^3.0.3",
-		"@types/koa__router": "^12.0.5",
 		"@types/koa-bodyparser": "^4.3.13",
 		"@types/koa-conditional-get": "^2.0.4",
 		"@types/koa-favicon": "^2.1.5",

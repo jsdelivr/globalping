@@ -1,5 +1,5 @@
 import type Koa from 'koa';
-import type Router from '@koa/router';
+import type { Router, RouterMiddleware } from '@koa/router';
 
 export const docsLink = (options: DocsLinkOptions): DocsLinkMiddleware => async (ctx, next) => {
 	ctx.getDocsLink = (routeName = ctx._matchedRouteName!, method = ctx.method === 'HEAD' ? 'GET' : ctx.method) => {
@@ -25,4 +25,4 @@ const getDocsPath = (router: Router<Koa.DefaultState, DocsLinkContext>, routeNam
 
 export type DocsLinkOptions = { docsHost: string };
 export type DocsLinkContext = { getDocsLink(routeName?: string, method?: string): string };
-export type DocsLinkMiddleware = Router.Middleware<Koa.DefaultState, DocsLinkContext>;
+export type DocsLinkMiddleware = RouterMiddleware<Koa.DefaultState, DocsLinkContext>;

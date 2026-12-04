@@ -1,7 +1,7 @@
 import { promisify } from 'node:util';
 import { brotliDecompress as brotliDecompressCallback, gunzip as gunzipCallback, inflate as inflateCallback } from 'node:zlib';
 import type Koa from 'koa';
-import type Router from '@koa/router';
+import type { RouterMiddleware } from '@koa/router';
 import type { ExtendedMiddleware } from '../../../types.js';
 
 const brotliDecompress = promisify(brotliDecompressCallback);
@@ -14,7 +14,7 @@ export type CompressedContext = {
 	compressed: (value: Buffer, encoding?: SupportedCompressionEncoding) => void;
 };
 
-export type CompressedMiddleware = Router.Middleware<Koa.DefaultState, CompressedContext>;
+export type CompressedMiddleware = RouterMiddleware<Koa.DefaultState, CompressedContext>;
 
 type CompressedBody = {
 	value: Buffer;
