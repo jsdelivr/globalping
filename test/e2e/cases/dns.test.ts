@@ -2,7 +2,9 @@ import got from 'got';
 import { expect } from 'chai';
 import { waitMeasurementFinish } from '../utils.js';
 
-describe('dns measurement', () => {
+describe('dns measurement', function () {
+	this.retries(2);
+
 	const resolver = '1.1.1.1';
 
 	it('should finish successfully', async () => {

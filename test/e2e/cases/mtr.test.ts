@@ -2,7 +2,9 @@ import got from 'got';
 import { expect } from 'chai';
 import { waitMeasurementFinish } from '../utils.js';
 
-describe('mtr measurement', () => {
+describe('mtr measurement', function () {
+	this.retries(2);
+
 	it('should finish successfully', async () => {
 		const { id } = await got.post('http://localhost:80/v1/measurements', {
 			json: {

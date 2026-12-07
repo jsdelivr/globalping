@@ -107,28 +107,14 @@ class DockerManager {
 		await container.remove({ force: true });
 	}
 
-	public async stopProbeContainer ({ kill }: { kill: boolean } = { kill: true }) {
+	public async stopProbeContainer () {
 		const { container, state } = await this.getContainer('globalping-probe-e2e');
 
 		if (!container || state === 'exited') {
 			return;
 		}
 
-		try {
-			if (kill) {
-				await container.kill();
-			} else {
-				await container.stop();
-			}
-		} catch (error) {
-			const statusCode = Number((error as { statusCode?: number })?.statusCode ?? 0);
-
-			if (statusCode === 304 || statusCode === 404 || statusCode === 409) {
-				return;
-			}
-
-			throw error;
-		}
+		await container.kill();
 	}
 
 	public async startProbeContainer () {
