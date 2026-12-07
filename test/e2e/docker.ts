@@ -68,15 +68,13 @@ class DockerManager {
 	}
 
 	public async createProbeContainer () {
-		const hostIp = await this.getHostIp();
-
-		// docker run -e API_HOST=ws://172.17.0.1:80 -e API_HTTP_HOST=http://172.17.0.1:80/v1 --name globalping-probe-e2e globalping-probe-e2e
+		// docker run -e API_HOST=ws://host.docker.internal:80 -e API_HTTP_HOST=http://host.docker.internal:80/v1 --name globalping-probe-e2e globalping-probe-e2e
 		const container = await this.docker.createContainer({
 			Image: 'globalping-probe-e2e',
 			name: 'globalping-probe-e2e',
 			Env: [
-				`API_HOST=ws://${hostIp}:80`,
-				`API_HTTP_HOST=http://${hostIp}:80/v1`,
+				'API_HOST=ws://host.docker.internal:80',
+				'API_HTTP_HOST=http://host.docker.internal:80/v1',
 				'GP_ADOPTION_TOKEN=telimyn6kx7kppcp5uuk3xfwsgsjqoxb',
 			],
 			HostConfig: {
@@ -154,12 +152,6 @@ class DockerManager {
 		stream.on('close', () => this.lastLogTimestamp = Math.floor(Date.now() / 1000));
 
 		container.modem.demuxStream(stream, process.stdout, process.stderr);
-	}
-
-	// The probe resolver does not read the hosts file, so the API hosts are IPs.
-	private async getHostIp () {
-		const { IPAM } = await this.docker.getNetwork('bridge').inspect() as { IPAM: { Config: { Gateway: string }[] } };
-		return IPAM.Config[0]!.Gateway;
 	}
 
 	private async getContainer (name: string): Promise<{ container: Docker.Container | null; state: string | null }> {
