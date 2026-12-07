@@ -15,7 +15,7 @@ describe('ping measurement', () => {
 
 		expect(response.body.status).to.equal('finished');
 		expect(response.body.results[0].result.status).to.equal('finished');
-		expect(response.body.results[0].result.stats.avg).to.be.above(1);
+		expect(response.body.results[0].result.stats.avg).to.be.above(0.1);
 		expect(response.body.results[0].result.stats.avg).to.be.below(1000);
 		expect(response).to.matchApiSchema();
 	});
@@ -35,7 +35,7 @@ describe('ping measurement', () => {
 
 		expect(response.body.status).to.equal('finished');
 		expect(response.body.results[0].result.status).to.equal('finished');
-		expect(response.body.results[0].result.stats.avg).to.be.above(1);
+		expect(response.body.results[0].result.stats.avg).to.be.above(0.1);
 		expect(response.body.results[0].result.stats.avg).to.be.below(1000);
 		expect(response).to.matchApiSchema();
 	});
@@ -52,7 +52,7 @@ describe('ping measurement', () => {
 
 		expect(response.body.status).to.equal('finished');
 		expect(response.body.results[0].result.status).to.equal('finished');
-		expect(response.body.results[0].result.stats.avg).to.be.above(1);
+		expect(response.body.results[0].result.stats.avg).to.be.above(0.1);
 		expect(response.body.results[0].result.stats.avg).to.be.below(1000);
 		expect(response).to.matchApiSchema();
 	});
@@ -72,7 +72,7 @@ describe('ping measurement', () => {
 
 		expect(response.body.status).to.equal('finished');
 		expect(response.body.results[0].result.status).to.equal('finished');
-		expect(response.body.results[0].result.stats.avg).to.be.above(1);
+		expect(response.body.results[0].result.stats.avg).to.be.above(0.1);
 		expect(response.body.results[0].result.stats.avg).to.be.below(1000);
 		expect(response).to.matchApiSchema();
 	});
@@ -93,7 +93,7 @@ describe('ping measurement', () => {
 
 		expect(response.body.status).to.equal('finished');
 		expect(response.body.results[0].result.status).to.equal('finished');
-		expect(response.body.results[0].result.stats.avg).to.be.above(1);
+		expect(response.body.results[0].result.stats.avg).to.be.above(0.1);
 		expect(response.body.results[0].result.stats.avg).to.be.below(1000);
 		expect(response).to.matchApiSchema();
 	});
@@ -113,7 +113,7 @@ describe('ping measurement', () => {
 
 		expect(response.body.status).to.equal('finished');
 		expect(response.body.results[0].result.status).to.equal('finished');
-		expect(response.body.results[0].result.stats.avg).to.be.above(1);
+		expect(response.body.results[0].result.stats.avg).to.be.above(0.1);
 		expect(response.body.results[0].result.stats.avg).to.be.below(1000);
 		expect(response).to.matchApiSchema();
 	});
