@@ -4,6 +4,7 @@ import nock from 'nock';
 import nockGeoIpProviders from '../../../utils/nock-geo-ip.js';
 import { dashboardClient } from '../../../../src/lib/sql/client.js';
 import { getStreamScheduleLoader } from '../../../../src/schedule/loader.js';
+import { getMeasurementStore } from '../../../../src/measurement/store.js';
 import { addFakeProbe, deleteFakeProbes, waitForProbesUpdate, getTestServer } from '../../../utils/server.js';
 
 type ScheduleConfig = {
@@ -55,6 +56,7 @@ describe('Stream schedule execution', () => {
 		await deleteFakeProbes();
 		await getStreamScheduleLoader().sync();
 		nock.cleanAll();
+		sandbox.restore();
 	});
 
 	const buildSchedule = (overrides: Partial<ScheduleEntry> = {}): ScheduleEntry => ({
@@ -478,11 +480,10 @@ describe('Stream schedule execution', () => {
 	});
 
 	it('updates timer when schedule interval changes', async () => {
-		const requestHandlerStub = sandbox.stub();
+		// Requests reach the probe with a delay, so the test counts the timer runs.
+		const createMeasurement = sandbox.spy(getMeasurementStore(), 'createMeasurement');
 
-		const probe = await addFakeProbe({
-			'probe:measurement:request': requestHandlerStub,
-		});
+		const probe = await addFakeProbe();
 
 		probe.emit('probe:status:update', 'ready');
 		probe.emit('probe:isIPv4Supported:update', true);
@@ -492,8 +493,7 @@ describe('Stream schedule execution', () => {
 
 		await clock.tickAsyncStepped(5000);
 
-		const initialCalls = requestHandlerStub.callCount;
-		expect(initialCalls).to.be.greaterThan(0);
+		expect(createMeasurement.callCount).to.be.greaterThan(0);
 
 		await dashboardClient('gp_schedule')
 			.where({ id: 'schedule-1' })
@@ -501,10 +501,10 @@ describe('Stream schedule execution', () => {
 
 		await getStreamScheduleLoader().sync();
 
-		requestHandlerStub.resetHistory();
+		createMeasurement.resetHistory();
 
 		await clock.tickAsyncStepped(5000);
 
-		expect(requestHandlerStub.callCount).to.be.lessThanOrEqual(2);
+		expect(createMeasurement.callCount).to.be.lessThanOrEqual(2);
 	});
 });
