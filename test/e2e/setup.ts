@@ -1,5 +1,6 @@
 import Bluebird from 'bluebird';
 import path from 'node:path';
+import { setTimeout } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import * as chai from 'chai';
 
@@ -29,6 +30,13 @@ before(async function () {
 	await docker.createProbeContainer();
 
 	await waitProbeToConnect();
+});
+
+afterEach(async function () {
+	// A failed test with a retry left has no state. Wait before the retry.
+	if (!this.currentTest?.state) {
+		await setTimeout(3000);
+	}
 });
 
 after(async () => {
