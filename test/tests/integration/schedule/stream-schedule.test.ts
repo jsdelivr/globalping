@@ -4,8 +4,8 @@ import nock from 'nock';
 import nockGeoIpProviders from '../../../utils/nock-geo-ip.js';
 import { dashboardClient } from '../../../../src/lib/sql/client.js';
 import { getStreamScheduleLoader } from '../../../../src/schedule/loader.js';
-import { getMeasurementStore } from '../../../../src/measurement/store.js';
 import { addFakeProbe, deleteFakeProbes, waitForProbesUpdate, getTestServer } from '../../../utils/server.js';
+import { waitFor } from '../../../utils/wait.js';
 
 type ScheduleConfig = {
 	id: string;
@@ -56,7 +56,6 @@ describe('Stream schedule execution', () => {
 		await deleteFakeProbes();
 		await getStreamScheduleLoader().sync();
 		nock.cleanAll();
-		sandbox.restore();
 	});
 
 	const buildSchedule = (overrides: Partial<ScheduleEntry> = {}): ScheduleEntry => ({
@@ -480,10 +479,11 @@ describe('Stream schedule execution', () => {
 	});
 
 	it('updates timer when schedule interval changes', async () => {
-		// Requests reach the probe with a delay, so the test counts the timer runs.
-		const createMeasurement = sandbox.spy(getMeasurementStore(), 'createMeasurement');
+		const requestHandlerStub = sandbox.stub();
 
-		const probe = await addFakeProbe();
+		const probe = await addFakeProbe({
+			'probe:measurement:request': requestHandlerStub,
+		});
 
 		probe.emit('probe:status:update', 'ready');
 		probe.emit('probe:isIPv4Supported:update', true);
@@ -493,7 +493,7 @@ describe('Stream schedule execution', () => {
 
 		await clock.tickAsyncStepped(5000);
 
-		expect(createMeasurement.callCount).to.be.greaterThan(0);
+		await waitFor(() => requestHandlerStub.callCount > 0);
 
 		await dashboardClient('gp_schedule')
 			.where({ id: 'schedule-1' })
@@ -501,10 +501,11 @@ describe('Stream schedule execution', () => {
 
 		await getStreamScheduleLoader().sync();
 
-		createMeasurement.resetHistory();
+		requestHandlerStub.resetHistory();
 
-		await clock.tickAsyncStepped(5000);
+		await clock.tickAsyncStepped(30000);
 
-		expect(createMeasurement.callCount).to.be.lessThanOrEqual(2);
+		// A 1 s timer gives 30 requests, a 3 s timer gives 10.
+		expect(requestHandlerStub.callCount).to.be.lessThan(20);
 	});
 });
