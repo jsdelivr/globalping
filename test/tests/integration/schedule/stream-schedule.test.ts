@@ -139,7 +139,7 @@ describe('Stream schedule execution', () => {
 
 		await clock.tickAsyncStepped(5000);
 
-		expect(requestHandlerStub.callCount).to.be.greaterThan(0);
+		await waitFor(() => requestHandlerStub.callCount > 0);
 
 		expect(requestHandlerStub.firstCall.args[0]).to.deep.include({
 			testId: '0',
@@ -287,6 +287,8 @@ describe('Stream schedule execution', () => {
 
 		await clock.tickAsyncStepped(5000);
 
+		await waitFor(() => new Set(requestHandlerStub.getCalls().map((c: sinon.SinonSpyCall) => c.args[0].measurement.type)).size > 1);
+
 		const pingCalls = requestHandlerStub.getCalls().filter((c: sinon.SinonSpyCall) => c.args[0].measurement.type === 'ping');
 		const tracerouteCalls = requestHandlerStub.getCalls().filter((c: sinon.SinonSpyCall) => c.args[0].measurement.type === 'traceroute');
 
@@ -364,7 +366,7 @@ describe('Stream schedule execution', () => {
 
 		await clock.tickAsyncStepped(5000);
 
-		expect(requestHandlerStub.callCount).to.be.greaterThan(0);
+		await waitFor(() => requestHandlerStub.callCount > 0);
 
 		const allTypes = requestHandlerStub.getCalls().map((c: sinon.SinonSpyCall) => c.args[0].measurement.type as string);
 		expect(allTypes).to.include('ping');
@@ -396,8 +398,8 @@ describe('Stream schedule execution', () => {
 
 		await clock.tickAsyncStepped(5000);
 
-		expect(requestHandlerStub1.callCount).to.be.greaterThan(0);
-		expect(requestHandlerStub2.callCount).to.be.greaterThan(0);
+		await waitFor(() => requestHandlerStub1.callCount > 0);
+		await waitFor(() => requestHandlerStub2.callCount > 0);
 	});
 
 	it('skips probes that are not in the ready status', async () => {
@@ -425,7 +427,7 @@ describe('Stream schedule execution', () => {
 
 		await clock.tickAsyncStepped(5000);
 
-		expect(requestHandlerStub1.callCount).to.be.greaterThan(0);
+		await waitFor(() => requestHandlerStub1.callCount > 0);
 		expect(requestHandlerStub2.callCount).to.equal(0);
 	});
 
@@ -444,7 +446,7 @@ describe('Stream schedule execution', () => {
 
 		await clock.tickAsyncStepped(5000);
 
-		expect(requestHandlerStub.callCount).to.be.greaterThan(0);
+		await waitFor(() => requestHandlerStub.callCount > 0);
 
 		await dashboardClient('gp_schedule').where({ id: 'schedule-1' }).update({ enabled: 0, date_updated: new Date() });
 		await getStreamScheduleLoader().sync();
@@ -475,7 +477,7 @@ describe('Stream schedule execution', () => {
 
 		await clock.tickAsyncStepped(5000);
 
-		expect(requestHandlerStub.callCount).to.be.greaterThan(0);
+		await waitFor(() => requestHandlerStub.callCount > 0);
 	});
 
 	it('updates timer when schedule interval changes', async () => {
