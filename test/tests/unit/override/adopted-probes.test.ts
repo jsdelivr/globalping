@@ -24,6 +24,9 @@ describe('AdoptedProbes', () => {
 		nodeVersion: 'v18.17.0',
 		hardwareDevice: null,
 		hardwareDeviceFirmware: null,
+		imageNodeVersion: null,
+		debianVersion: null,
+		arch: null,
 		country: 'IE',
 		countryName: 'Ireland',
 		state: null,
@@ -513,6 +516,7 @@ describe('AdoptedProbes', () => {
 		getProbesWithAdminData.returns([
 			{
 				ipAddress: '1.1.1.1',
+				hostInfo: defaultConnectedProbe.hostInfo,
 				altIpAddresses: [] as string[],
 				uuid: '1-1-1-1-1',
 				status: 'initializing',
@@ -617,6 +621,7 @@ describe('AdoptedProbes', () => {
 		getProbesWithAdminData.returns([
 			{
 				ipAddress: '1.1.1.1',
+				hostInfo: defaultConnectedProbe.hostInfo,
 				altIpAddresses: [] as string[],
 				uuid: '1-1-1-1-1',
 				status: 'initializing',
@@ -645,6 +650,7 @@ describe('AdoptedProbes', () => {
 			},
 			{
 				ipAddress: '9.9.9.9',
+				hostInfo: defaultConnectedProbe.hostInfo,
 				altIpAddresses: [] as string[],
 				uuid: '9-9-9-9-9',
 				status: 'initializing',
@@ -741,6 +747,7 @@ describe('AdoptedProbes', () => {
 		getProbesWithAdminData.returns([
 			{
 				ipAddress: '1.1.1.1',
+				hostInfo: defaultConnectedProbe.hostInfo,
 				altIpAddresses: [] as string[],
 				uuid: '1-1-1-1-1',
 				status: 'initializing',
@@ -769,6 +776,7 @@ describe('AdoptedProbes', () => {
 			},
 			{
 				ipAddress: '9.9.9.9',
+				hostInfo: defaultConnectedProbe.hostInfo,
 				altIpAddresses: [] as string[],
 				uuid: '9-9-9-9-9',
 				status: 'initializing',
@@ -872,6 +880,7 @@ describe('AdoptedProbes', () => {
 
 		getProbesWithAdminData.returns([{
 			ipAddress: '1.1.1.1',
+			hostInfo: defaultConnectedProbe.hostInfo,
 			altIpAddresses: [] as string[],
 			uuid: '1-1-1-1-1',
 			status: 'initializing',
@@ -921,6 +930,7 @@ describe('AdoptedProbes', () => {
 		getProbesWithAdminData.returns([
 			{
 				ipAddress: '1.1.1.1',
+				hostInfo: defaultConnectedProbe.hostInfo,
 				altIpAddresses: [] as string[],
 				uuid: '1-1-1-1-1',
 				status: 'initializing',
