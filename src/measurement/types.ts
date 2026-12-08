@@ -143,7 +143,7 @@ export type HttpRequest = {
 	headers: Record<string, string>;
 };
 
-type HttpTest = {
+export type HttpTest = {
 	request: HttpRequest;
 	port?: number;
 	protocol: 'HTTPS' | 'HTTP' | 'HTTP2';

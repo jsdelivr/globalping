@@ -18,6 +18,7 @@ export const errorHandlerMw: ExtendedMiddleware = async (ctx, next) => {
 				error: {
 					type: error['type'] as string ?? 'api_error',
 					message: error.expose ? error.message : `${createHttpError(error.status).message}.`,
+					...error['params'] ? { params: error['params'] as Record<string, string> } : {},
 				},
 				links: {
 					documentation: ctx.getDocsLink(),
