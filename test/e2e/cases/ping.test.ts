@@ -130,5 +130,5 @@ describe('ping measurement', function () {
 		});
 
 		expect(response.statusCode).to.equal(400);
-	});
+	}).retries(0);
 });

@@ -236,7 +236,7 @@ describe('http measurement', function () {
 		});
 
 		expect(response.statusCode).to.equal(400);
-	});
+	}).retries(0);
 
 	it('should return 400 for blacklisted request host', async () => {
 		const response = await got.post('http://localhost:80/v1/measurements', {
@@ -253,7 +253,7 @@ describe('http measurement', function () {
 		});
 
 		expect(response.statusCode).to.equal(400);
-	});
+	}).retries(0);
 
 	it('should return 400 for blacklisted resolver', async () => {
 		const response = await got.post('http://localhost:80/v1/measurements', {
@@ -268,7 +268,7 @@ describe('http measurement', function () {
 		});
 
 		expect(response.statusCode).to.equal(400);
-	});
+	}).retries(0);
 
 	it('should fail for nonexistent domain', async () => {
 		const { id } = await got.post('http://localhost:80/v1/measurements', {
