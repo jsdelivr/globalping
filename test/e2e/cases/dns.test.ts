@@ -2,9 +2,7 @@ import got from 'got';
 import { expect } from 'chai';
 import { waitMeasurementFinish } from '../utils.js';
 
-describe('dns measurement', function () {
-	this.retries(2);
-
+describe('dns measurement', () => {
 	const resolver = '1.1.1.1';
 
 	it('should finish successfully', async () => {
@@ -23,7 +21,7 @@ describe('dns measurement', function () {
 		expect(response.body.results[0].result.answers.length).to.be.above(0);
 		expect(response.body.results[0].result.hops).to.not.exist;
 		expect(response).to.matchApiSchema();
-	});
+	}).retries(2);
 
 	it('should finish successfully in case of "traced": true', async () => {
 		const { id } = await got.post('http://localhost:80/v1/measurements', {
@@ -43,7 +41,7 @@ describe('dns measurement', function () {
 		expect(response.body.results[0].result.status).to.equal('finished');
 		expect(response.body.results[0].result.hops.length).to.be.above(0);
 		expect(response).to.matchApiSchema();
-	});
+	}).retries(2);
 
 	it('should finish successfully in case of IPv6 resolver', async () => {
 		const { id } = await got.post('http://localhost:80/v1/measurements', {
@@ -63,7 +61,7 @@ describe('dns measurement', function () {
 		expect(response.body.results[0].result.answers.length).to.be.above(0);
 		expect(response.body.results[0].result.hops).to.not.exist;
 		expect(response).to.matchApiSchema();
-	});
+	}).retries(2);
 
 	it('should return 400 for blacklisted target', async () => {
 		const response = await got.post('http://localhost:80/v1/measurements', {
@@ -76,7 +74,7 @@ describe('dns measurement', function () {
 		});
 
 		expect(response.statusCode).to.equal(400);
-	}).retries(0);
+	});
 
 	it('should return 400 for blacklisted resolver', async () => {
 		const response = await got.post('http://localhost:80/v1/measurements', {
@@ -91,7 +89,7 @@ describe('dns measurement', function () {
 		});
 
 		expect(response.statusCode).to.equal(400);
-	}).retries(0);
+	});
 
 	it('should finish successfully in case of root domain target', async () => {
 		const { id } = await got.post('http://localhost:80/v1/measurements', {
@@ -112,7 +110,7 @@ describe('dns measurement', function () {
 		expect(response.body.status).to.equal('finished');
 		expect(response.body.results[0].result.status).to.equal('finished');
 		expect(response).to.matchApiSchema();
-	});
+	}).retries(2);
 
 	it('should finish successfully in case of tld target', async () => {
 		const { id } = await got.post('http://localhost:80/v1/measurements', {
@@ -133,5 +131,5 @@ describe('dns measurement', function () {
 		expect(response.body.status).to.equal('finished');
 		expect(response.body.results[0].result.status).to.equal('finished');
 		expect(response).to.matchApiSchema();
-	});
+	}).retries(2);
 });

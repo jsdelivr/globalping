@@ -2,9 +2,7 @@ import got from 'got';
 import { expect } from 'chai';
 import { waitMeasurementFinish } from '../utils.js';
 
-describe('ping measurement', function () {
-	this.retries(2);
-
+describe('ping measurement', () => {
 	it('should finish successfully', async () => {
 		const { id } = await got.post('http://localhost:80/v1/measurements', {
 			json: {
@@ -20,7 +18,7 @@ describe('ping measurement', function () {
 		expect(response.body.results[0].result.stats.avg).to.be.above(0.1);
 		expect(response.body.results[0].result.stats.avg).to.be.below(1000);
 		expect(response).to.matchApiSchema();
-	});
+	}).retries(2);
 
 	it('should finish successfully in case of IPv6 domain target', async () => {
 		const { id } = await got.post('http://localhost:80/v1/measurements', {
@@ -40,7 +38,7 @@ describe('ping measurement', function () {
 		expect(response.body.results[0].result.stats.avg).to.be.above(0.1);
 		expect(response.body.results[0].result.stats.avg).to.be.below(1000);
 		expect(response).to.matchApiSchema();
-	});
+	}).retries(2);
 
 	it('should finish successfully in case of IPv6 address target', async () => {
 		const { id } = await got.post('http://localhost:80/v1/measurements', {
@@ -57,7 +55,7 @@ describe('ping measurement', function () {
 		expect(response.body.results[0].result.stats.avg).to.be.above(0.1);
 		expect(response.body.results[0].result.stats.avg).to.be.below(1000);
 		expect(response).to.matchApiSchema();
-	});
+	}).retries(2);
 
 	it('should finish successfully over TCP', async () => {
 		const { id } = await got.post('http://localhost:80/v1/measurements', {
@@ -77,7 +75,7 @@ describe('ping measurement', function () {
 		expect(response.body.results[0].result.stats.avg).to.be.above(0.1);
 		expect(response.body.results[0].result.stats.avg).to.be.below(1000);
 		expect(response).to.matchApiSchema();
-	});
+	}).retries(2);
 
 	it('should finish successfully in case of IPv6 domain target over TCP', async () => {
 		const { id } = await got.post('http://localhost:80/v1/measurements', {
@@ -98,7 +96,7 @@ describe('ping measurement', function () {
 		expect(response.body.results[0].result.stats.avg).to.be.above(0.1);
 		expect(response.body.results[0].result.stats.avg).to.be.below(1000);
 		expect(response).to.matchApiSchema();
-	});
+	}).retries(2);
 
 	it('should finish successfully in case of IPv6 address target over TCP', async () => {
 		const { id } = await got.post('http://localhost:80/v1/measurements', {
@@ -118,7 +116,7 @@ describe('ping measurement', function () {
 		expect(response.body.results[0].result.stats.avg).to.be.above(0.1);
 		expect(response.body.results[0].result.stats.avg).to.be.below(1000);
 		expect(response).to.matchApiSchema();
-	});
+	}).retries(2);
 
 	it('should return 400 for blacklisted target', async () => {
 		const response = await got.post('http://localhost:80/v1/measurements', {
@@ -130,5 +128,5 @@ describe('ping measurement', function () {
 		});
 
 		expect(response.statusCode).to.equal(400);
-	}).retries(0);
+	});
 });
