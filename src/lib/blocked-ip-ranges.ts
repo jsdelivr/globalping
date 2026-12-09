@@ -20,7 +20,8 @@ export const sources: Record<'appleRelay', Source> = {
 
 const parseAppleRelayList = async (csv: string) => {
 	const next = new IPRangeList();
-	const rows = csv.trim().split(/\r?\n/);
+	// Split on a string: with --experimental-loader, V8 runs regex splits on a slow path that leaves hundreds of MB in the native heap.
+	const rows = csv.trim().split('\n');
 
 	await scheduler.forEach(rows, (line) => {
 		const [ cidr ] = line.split(',', 1);
