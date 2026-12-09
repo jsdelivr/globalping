@@ -458,7 +458,9 @@ components:
       properties:
         request:
           type: object
-          description: The HTTP request properties.
+          description: |
+            The HTTP request properties.
+            The percent-encoded `path` and `query` are limited to 8 KiB in total, and to 16 KiB together with all `headers`.
           additionalProperties: false
           properties:
             host:
@@ -470,13 +472,14 @@ components:
               description: The path portion of the URL.
             query:
               type: string
-              description: The query string portion of the URL.
+              description: The query string portion of the URL. Limited to a maximum of 64 parameters.
             method:
               $ref: 'schemas.yaml#/components/schemas/HttpRequestMethod'
             headers:
               type: object
               description: |
                 Additional request headers. Note that the `Host` and `User-Agent` are reserved and internally overridden.
+                Limited to a maximum of 32 cookies across all `Cookie` headers.
               additionalProperties:
                 type: string
         resolver:
@@ -1235,7 +1238,7 @@ components:
                 - 'null'
               description: |
                 The raw HTTP response body or `null` if there was no body in response.
-                Note that only the first 10 kb are returned.
+                Note that only the first 10,000 characters are returned.
             truncated:
               type: boolean
               description: |

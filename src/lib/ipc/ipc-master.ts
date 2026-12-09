@@ -1,6 +1,8 @@
 import cluster, { type Worker } from 'node:cluster';
 import { scopedLogger } from '../logger.js';
+import type { RequestInfo } from '@coraza/core';
 import { creditsMaster } from '../credits-master.js';
+import { checkRequestInWaf } from '../../measurement/schema/http-request-waf.js';
 
 export type IpcRequest = { id: number; type: 'req'; target: string; method: string; args: unknown[] };
 export type IpcResponse = { id: number; type: 'res'; target: string; result?: unknown; error?: string };
@@ -14,6 +16,10 @@ export const getHandler = (target: string, method: string): (...args: unknown[])
 
 	if (target === 'credits' && method === 'getRemainingCredits') {
 		return accountId => creditsMaster!.getRemainingCredits(accountId as string);
+	}
+
+	if (target === 'waf' && method === 'check') {
+		return request => checkRequestInWaf(request as RequestInfo);
 	}
 
 	throw new Error(`Unknown method "${method}" for target "${target}".`);
