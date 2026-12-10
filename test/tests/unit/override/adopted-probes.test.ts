@@ -132,6 +132,8 @@ describe('AdoptedProbes', () => {
 
 	beforeEach(() => {
 		sandbox.reset();
+		// The shared fake clock runs ahead of the time this module was loaded, so a load-time date may already be yesterday.
+		defaultAdoption.lastSyncDate = new Date();
 		gotPostStub.resolves({} as any);
 		sql.select.returns(sql);
 		sql.update.returns(sql);
