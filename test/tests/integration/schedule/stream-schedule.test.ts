@@ -5,6 +5,7 @@ import nockGeoIpProviders from '../../../utils/nock-geo-ip.js';
 import { dashboardClient } from '../../../../src/lib/sql/client.js';
 import { getStreamScheduleLoader } from '../../../../src/schedule/loader.js';
 import { addFakeProbe, deleteFakeProbes, waitForProbesUpdate, getTestServer } from '../../../utils/server.js';
+import { waitFor } from '../../../utils/wait.js';
 
 type ScheduleConfig = {
 	id: string;
@@ -138,7 +139,7 @@ describe('Stream schedule execution', () => {
 
 		await clock.tickAsyncStepped(5000);
 
-		expect(requestHandlerStub.callCount).to.be.greaterThan(0);
+		await waitFor(() => requestHandlerStub.callCount > 0);
 
 		expect(requestHandlerStub.firstCall.args[0]).to.deep.include({
 			testId: '0',
@@ -286,6 +287,8 @@ describe('Stream schedule execution', () => {
 
 		await clock.tickAsyncStepped(5000);
 
+		await waitFor(() => new Set(requestHandlerStub.getCalls().map((c: sinon.SinonSpyCall) => c.args[0].measurement.type)).size > 1);
+
 		const pingCalls = requestHandlerStub.getCalls().filter((c: sinon.SinonSpyCall) => c.args[0].measurement.type === 'ping');
 		const tracerouteCalls = requestHandlerStub.getCalls().filter((c: sinon.SinonSpyCall) => c.args[0].measurement.type === 'traceroute');
 
@@ -363,7 +366,7 @@ describe('Stream schedule execution', () => {
 
 		await clock.tickAsyncStepped(5000);
 
-		expect(requestHandlerStub.callCount).to.be.greaterThan(0);
+		await waitFor(() => requestHandlerStub.callCount > 0);
 
 		const allTypes = requestHandlerStub.getCalls().map((c: sinon.SinonSpyCall) => c.args[0].measurement.type as string);
 		expect(allTypes).to.include('ping');
@@ -395,8 +398,8 @@ describe('Stream schedule execution', () => {
 
 		await clock.tickAsyncStepped(5000);
 
-		expect(requestHandlerStub1.callCount).to.be.greaterThan(0);
-		expect(requestHandlerStub2.callCount).to.be.greaterThan(0);
+		await waitFor(() => requestHandlerStub1.callCount > 0);
+		await waitFor(() => requestHandlerStub2.callCount > 0);
 	});
 
 	it('skips probes that are not in the ready status', async () => {
@@ -424,7 +427,7 @@ describe('Stream schedule execution', () => {
 
 		await clock.tickAsyncStepped(5000);
 
-		expect(requestHandlerStub1.callCount).to.be.greaterThan(0);
+		await waitFor(() => requestHandlerStub1.callCount > 0);
 		expect(requestHandlerStub2.callCount).to.equal(0);
 	});
 
@@ -443,7 +446,7 @@ describe('Stream schedule execution', () => {
 
 		await clock.tickAsyncStepped(5000);
 
-		expect(requestHandlerStub.callCount).to.be.greaterThan(0);
+		await waitFor(() => requestHandlerStub.callCount > 0);
 
 		await dashboardClient('gp_schedule').where({ id: 'schedule-1' }).update({ enabled: 0, date_updated: new Date() });
 		await getStreamScheduleLoader().sync();
@@ -474,7 +477,7 @@ describe('Stream schedule execution', () => {
 
 		await clock.tickAsyncStepped(5000);
 
-		expect(requestHandlerStub.callCount).to.be.greaterThan(0);
+		await waitFor(() => requestHandlerStub.callCount > 0);
 	});
 
 	it('updates timer when schedule interval changes', async () => {
@@ -492,8 +495,7 @@ describe('Stream schedule execution', () => {
 
 		await clock.tickAsyncStepped(5000);
 
-		const initialCalls = requestHandlerStub.callCount;
-		expect(initialCalls).to.be.greaterThan(0);
+		await waitFor(() => requestHandlerStub.callCount > 0);
 
 		await dashboardClient('gp_schedule')
 			.where({ id: 'schedule-1' })
@@ -503,8 +505,9 @@ describe('Stream schedule execution', () => {
 
 		requestHandlerStub.resetHistory();
 
-		await clock.tickAsyncStepped(5000);
+		await clock.tickAsyncStepped(30000);
 
-		expect(requestHandlerStub.callCount).to.be.lessThanOrEqual(2);
+		// A 1 s timer gives 30 requests, a 3 s timer gives 10.
+		expect(requestHandlerStub.callCount).to.be.lessThan(20);
 	});
 });

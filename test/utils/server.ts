@@ -49,6 +49,9 @@ export const addFakeProbes = async (count: number, events: object = {}, options:
 			query: {
 				version: '0.52.0',
 				nodeVersion: 'v18.17.0',
+				imageNodeVersion: 'v22.23.4',
+				debianVersion: '12.15',
+				arch: 'x64',
 				uuid: '11111111-1111-4111-8111-111111111111',
 				isHardware: 'undefined',
 				hardwareDevice: 'undefined',

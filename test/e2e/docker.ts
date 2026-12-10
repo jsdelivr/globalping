@@ -68,12 +68,13 @@ class DockerManager {
 	}
 
 	public async createProbeContainer () {
-		// docker run -e API_HOST=ws://host.docker.internal:80 --name globalping-probe-e2e globalping-probe-e2e
+		// docker run -e API_HOST=ws://host.docker.internal:80 -e API_HTTP_HOST=http://host.docker.internal:80/v1 --name globalping-probe-e2e globalping-probe-e2e
 		const container = await this.docker.createContainer({
 			Image: 'globalping-probe-e2e',
 			name: 'globalping-probe-e2e',
 			Env: [
 				'API_HOST=ws://host.docker.internal:80',
+				'API_HTTP_HOST=http://host.docker.internal:80/v1',
 				'GP_ADOPTION_TOKEN=telimyn6kx7kppcp5uuk3xfwsgsjqoxb',
 			],
 			HostConfig: {
@@ -106,28 +107,14 @@ class DockerManager {
 		await container.remove({ force: true });
 	}
 
-	public async stopProbeContainer ({ kill }: { kill: boolean } = { kill: true }) {
+	public async stopProbeContainer () {
 		const { container, state } = await this.getContainer('globalping-probe-e2e');
 
 		if (!container || state === 'exited') {
 			return;
 		}
 
-		try {
-			if (kill) {
-				await container.kill();
-			} else {
-				await container.stop();
-			}
-		} catch (error) {
-			const statusCode = Number((error as { statusCode?: number })?.statusCode ?? 0);
-
-			if (statusCode === 304 || statusCode === 404 || statusCode === 409) {
-				return;
-			}
-
-			throw error;
-		}
+		await container.kill();
 	}
 
 	public async startProbeContainer () {

@@ -3,12 +3,13 @@ import { expect } from 'chai';
 import { dashboardClient } from '../../../src/lib/sql/client.js';
 import { getAccountId, waitProbeInCity } from '../utils.js';
 import { randomUUID } from 'crypto';
-import { beforeTests } from '../before-tests.js';
 
 const PROBES_TABLE = 'gp_probes';
 
 describe('adopted probes', () => {
-	beforeTests(async () => {
+	before(async function () {
+		this.timeout(80000);
+
 		await dashboardClient('directus_users').delete();
 
 		await dashboardClient('directus_users').insert({
@@ -54,7 +55,7 @@ describe('adopted probes', () => {
 		});
 
 		await waitProbeInCity('San Luis');
-	}, { timeout: 80000 });
+	});
 
 	after(async function () {
 		this.timeout(80000);
