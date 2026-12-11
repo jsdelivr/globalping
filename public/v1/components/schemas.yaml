@@ -461,6 +461,8 @@ components:
           description: |
             The HTTP request properties.
             The percent-encoded `path` and `query` are limited to 8 KiB in total, and to 16 KiB together with all `headers`.
+            From February 1, 2027, a custom `path`, `query`, or `headers` (other than `Host`, `User-Agent`, and `Connection`) will require authentication.
+            To test this now, send the `X-Globalping-Preview: http-auth` request header.
           additionalProperties: false
           properties:
             host:

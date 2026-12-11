@@ -163,6 +163,14 @@ module.exports = {
 			poolSize: 2, // worker threads in the cluster primary, shared by all API processes
 			maxPendingChecks: 64, // for the whole host, and for each API process's checks sent to it; above this, requests aren't checked
 		},
+		// Anonymous HTTP measurements with a custom path, query, or headers require authentication.
+		// The X-Globalping-Preview: http-auth request header applies the enforce mode to that request.
+		httpAuth: {
+			mode: 'off', // off, warn (adds Deprecation, Sunset, and Link headers), or enforce (401)
+			deprecationDate: '2026-12-15T00:00:00Z',
+			sunsetDate: '2027-02-01T00:00:00Z',
+			infoUrl: 'https://globalping.io/blog/http-measurements-sign-in/',
+		},
 		globalDistribution: {
 			AF: 5,
 			AS: 15,

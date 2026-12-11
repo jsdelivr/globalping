@@ -49,10 +49,10 @@ describe('cors', () => {
 			expect(response.headers['access-control-allow-headers']).to.equal('*');
 		});
 
-		it('should include the header with value of Authorization, Content-Type', async () => {
+		it('should include the header with value of Authorization, Content-Type, X-Globalping-Preview', async () => {
 			const response = await requestAgent.options('/v1/measurements').send() as Response;
 
-			expect(response.headers['access-control-allow-headers']).to.equal('Authorization, Content-Type');
+			expect(response.headers['access-control-allow-headers']).to.equal('Authorization, Content-Type, X-Globalping-Preview');
 		});
 	});
 });

@@ -117,6 +117,48 @@ components:
                   message: Your role in the selected organization does not allow you to run measurements.
                 links:
                   documentation: https://globalping.io/docs/api.globalping.io#post-/v1/measurements
+    measurements401:
+      description: |
+        If the request's credentials are invalid, the API returns status `401 Unauthorized` and a body containing more information about the error.
+
+        If an anonymous HTTP measurement sets a custom `path`, `query`, or `headers` (other than `Host`, `User-Agent`, and `Connection`), the API returns status `401 Unauthorized` with the `authentication_required` error type.
+        Authenticate the request, or measure the bare host without these options.
+        Until February 1, 2027, the API returns this error only to requests with the `X-Globalping-Preview: http-auth` header.
+      headers:
+        WWW-Authenticate:
+          $ref: 'headers.yaml#/components/headers/WwwAuthenticate'
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - error
+            properties:
+              error:
+                type: object
+                required:
+                  - type
+                  - message
+                properties:
+                  type:
+                    type: string
+                  message:
+                    type: string
+              links:
+                type: object
+                properties:
+                  documentation:
+                    type: string
+                    format: uri
+                    description: A link to more information about the error.
+          examples:
+            json:
+              value:
+                error:
+                  type: authentication_required
+                  message: Authentication is required for HTTP measurements with a custom path and query.
+                links:
+                  documentation: https://globalping.io/blog/http-measurements-sign-in/
     measurements422:
       description: |
         If the API couldn't find suitable probes for your request, it returns status `422 Unprocessable Content` and a body with more
@@ -219,6 +261,10 @@ components:
       headers:
         Location:
           $ref: 'headers.yaml#/components/headers/MeasurementLocation'
+        Deprecation:
+          $ref: 'headers.yaml#/components/headers/Deprecation'
+        Sunset:
+          $ref: 'headers.yaml#/components/headers/Sunset'
         X-RateLimit-Limit:
           $ref: 'headers.yaml#/components/headers/RateLimitLimit'
         X-RateLimit-Consumed:

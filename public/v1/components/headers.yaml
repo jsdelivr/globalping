@@ -10,6 +10,14 @@ components:
       required: false
       schema:
         type: integer
+    Deprecation:
+      description: |
+        During the transition period, returned to anonymous HTTP measurements with a custom `path`, `query`, or `headers`, which will require authentication.
+        The date since when these requests are deprecated, as a Unix timestamp prefixed with `@`.
+        The `Link` header with `rel="deprecation"` points to more information.
+      required: false
+      schema:
+        type: string
     MeasurementLocation:
       description: A link to the newly created measurement.
       required: true
@@ -46,3 +54,13 @@ components:
       required: true
       schema:
         type: integer
+    Sunset:
+      description: The date when requests marked with the `Deprecation` header will start to require authentication, as an HTTP date.
+      required: false
+      schema:
+        type: string
+    WwwAuthenticate:
+      description: The authentication scheme to use. Returned with the `authentication_required` error.
+      required: false
+      schema:
+        type: string
