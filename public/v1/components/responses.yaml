@@ -121,7 +121,7 @@ components:
       description: |
         If the request's credentials are invalid, the API returns status `401 Unauthorized` and a body containing more information about the error.
 
-        If an anonymous HTTP measurement sets a custom `path`, `query`, or `headers`, the API returns status `401 Unauthorized` with the `authentication_required` error type.
+        If an anonymous HTTP measurement sets a custom `path`, `query`, or `headers` (other than `Host`, `User-Agent`, and `Connection`), the API returns status `401 Unauthorized` with the `authentication_required` error type.
         Authenticate the request, or measure the bare host without these options.
         Until February 1, 2027, the API returns this error only to requests with the `X-Globalping-Preview: http-auth` header.
       headers:

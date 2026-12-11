@@ -12,7 +12,7 @@ components:
         type: integer
     Deprecation:
       description: |
-        Returned to anonymous HTTP measurements with a custom `path`, `query`, or `headers`, which will require authentication.
+        During the transition period, returned to anonymous HTTP measurements with a custom `path`, `query`, or `headers`, which will require authentication.
         The date since when these requests are deprecated, as a Unix timestamp prefixed with `@`.
         The `Link` header with `rel="deprecation"` points to more information.
       required: false
