@@ -23,11 +23,12 @@ describe('Probe test stats collection and persistence', () => {
 	const sandbox = sinon.createSandbox();
 	let maxMemory: string;
 	let hour: number;
+	let createdAt: Date;
 
 	// PING waits for earlier fire-and-forget commands on this connection.
 	const waitForCommands = () => redis.ping();
 
-	const createMeasurementId = () => generateMeasurementId(new Date(hour + 30 * 60 * 1000));
+	const createMeasurementId = () => generateMeasurementId(createdAt);
 	const getKeys = () => redis.keys('gp:probe-test-stats:*');
 	const getBuckets = async () => (await redis.zRange('gp:probe-test-stats:{probe-test-stats}:buckets', 0, -1)).map(Number);
 	const expireLease = (bucketHour: number) => redis.set(`gp:probe-test-stats:{probe-test-stats}:${bucketHour}:lease`, Date.now() - 1);
@@ -47,6 +48,7 @@ describe('Probe test stats collection and persistence', () => {
 		keys.length && await redis.del(keys);
 		await timeSeriesClient('probe_test_stats_hourly').delete();
 		hour = Math.floor(Date.now() / HOUR) * HOUR - 3 * HOUR;
+		createdAt = new Date(hour + 30 * 60 * 1000);
 	});
 
 	afterEach(async () => {
@@ -67,8 +69,8 @@ describe('Probe test stats collection and persistence', () => {
 
 		const probes = toProbes(...Array(outcomes.length + 1).fill(PROBE_A));
 
-		probeTestStats.recordAssignments(measurementId, 'ping', probes);
-		probeTestStats.recordAssignments(measurementId, 'ping', probes);
+		probeTestStats.recordAssignments(measurementId, 'ping', probes, createdAt);
+		probeTestStats.recordAssignments(measurementId, 'ping', probes, createdAt);
 
 		outcomes.forEach((outcome, testId) => probeTestStats.recordResult(measurementId, testId.toString(), outcome));
 
@@ -93,7 +95,7 @@ describe('Probe test stats collection and persistence', () => {
 
 		for (const type of [ 'ping', 'traceroute', 'dns', 'http', 'mtr' ] as const) {
 			const measurementId = createMeasurementId();
-			probeTestStats.recordAssignments(measurementId, type, toProbes(PROBE_A, PROBE_B, PROBE_A, PROBE_B, PROBE_A, PROBE_B));
+			probeTestStats.recordAssignments(measurementId, type, toProbes(PROBE_A, PROBE_B, PROBE_A, PROBE_B, PROBE_A, PROBE_B), createdAt);
 			outcomes.forEach((outcome, testId) => probeTestStats.recordResult(measurementId, testId.toString(), outcome));
 			probeTestStats.recordTimeouts(measurementId, [ 4, 5 ]);
 		}
@@ -113,16 +115,38 @@ describe('Probe test stats collection and persistence', () => {
 	});
 
 	it('counts a test with no outcome as timed out when its hour is flushed', async () => {
-		probeTestStats.recordAssignments(createMeasurementId(), 'ping', toProbes(PROBE_A));
+		probeTestStats.recordAssignments(createMeasurementId(), 'ping', toProbes(PROBE_A), createdAt);
 		await probeTestStats.flush();
 
 		expect(await getRows()).to.deep.equal([{ probeUuid: PROBE_A, testType: 'ping', ...createEmptyCounters(), assigned: 1, failedInternal: 1, timedOut: 1 }]);
 		expect(await getKeys()).to.be.empty;
 	});
 
+	it('expires the measurement creation times of a bucket two hours after an assignment', async () => {
+		probeTestStats.recordAssignments(createMeasurementId(), 'ping', toProbes(PROBE_A), createdAt);
+		await waitForCommands();
+
+		expect(await redis.ttl(`gp:probe-test-stats:{probe-test-stats}:${hour}:created`)).to.be.within(2 * 60 * 60 - 2, 2 * 60 * 60);
+	});
+
+	it('removes the measurement creation times of a bucket when it is claimed, before its counts are written', async () => {
+		probeTestStats.recordAssignments(createMeasurementId(), 'ping', toProbes(PROBE_A), createdAt);
+		await waitForCommands();
+		sandbox.stub(storage, 'writeHourly').rejects(new Error('Database unavailable.'));
+
+		await probeTestStats.flush().catch(() => {});
+
+		expect(await getKeys()).to.have.members([
+			'gp:probe-test-stats:{probe-test-stats}:buckets',
+			`gp:probe-test-stats:{probe-test-stats}:${hour}:counters`,
+			`gp:probe-test-stats:{probe-test-stats}:${hour}:lease`,
+		]);
+	});
+
 	it('does not persist buckets of the current hour', async () => {
-		const measurementId = generateMeasurementId(new Date());
-		probeTestStats.recordAssignments(measurementId, 'ping', toProbes(PROBE_A));
+		const measurementCreatedAt = new Date();
+		const measurementId = generateMeasurementId(measurementCreatedAt);
+		probeTestStats.recordAssignments(measurementId, 'ping', toProbes(PROBE_A), measurementCreatedAt);
 		probeTestStats.recordResult(measurementId, '0', { status: 'finished' });
 		await waitForCommands();
 
@@ -133,7 +157,7 @@ describe('Probe test stats collection and persistence', () => {
 
 	it('persists each bucket once across repeated and concurrent flushes', async () => {
 		const measurementId = createMeasurementId();
-		probeTestStats.recordAssignments(measurementId, 'mtr', toProbes(PROBE_A, PROBE_B));
+		probeTestStats.recordAssignments(measurementId, 'mtr', toProbes(PROBE_A, PROBE_B), createdAt);
 		probeTestStats.recordResult(measurementId, '0', { status: 'finished' });
 		probeTestStats.recordResult(measurementId, '1', { status: 'failed', failureSource: 'target' });
 		await waitForCommands();
@@ -155,8 +179,9 @@ describe('Probe test stats collection and persistence', () => {
 		const hours = [ hour - 2 * HOUR, hour - HOUR, hour ];
 
 		for (const bucketHour of hours) {
-			const measurementId = generateMeasurementId(new Date(bucketHour));
-			probeTestStats.recordAssignments(measurementId, 'ping', toProbes(PROBE_A));
+			const measurementCreatedAt = new Date(bucketHour);
+			const measurementId = generateMeasurementId(measurementCreatedAt);
+			probeTestStats.recordAssignments(measurementId, 'ping', toProbes(PROBE_A), measurementCreatedAt);
 			probeTestStats.recordResult(measurementId, '0', { status: 'finished' });
 		}
 
@@ -185,13 +210,13 @@ describe('Probe test stats collection and persistence', () => {
 
 	it('keeps the persisted totals when a bucket restored from an older Redis snapshot is persisted again', async () => {
 		const measurementId = createMeasurementId();
-		probeTestStats.recordAssignments(measurementId, 'ping', toProbes(PROBE_A));
+		probeTestStats.recordAssignments(measurementId, 'ping', toProbes(PROBE_A), createdAt);
 
 		const keys = await redis.keys('gp:probe-test-stats:*');
 		const dumps = await Promise.all(keys.map(key => redis.withTypeMapping({ [RESP_TYPES.BLOB_STRING]: Buffer }).dump(key)));
 
 		const laterMeasurementId = createMeasurementId();
-		probeTestStats.recordAssignments(laterMeasurementId, 'ping', toProbes(PROBE_A));
+		probeTestStats.recordAssignments(laterMeasurementId, 'ping', toProbes(PROBE_A), createdAt);
 		probeTestStats.recordResult(measurementId, '0', { status: 'finished' });
 		probeTestStats.recordResult(laterMeasurementId, '0', { status: 'finished' });
 		await waitForCommands();
@@ -219,8 +244,9 @@ describe('Probe test stats collection and persistence', () => {
 
 		expect(chunk).to.deep.equal({ is_compressed: true });
 
-		const measurementId = generateMeasurementId(new Date(oldHour));
-		probeTestStats.recordAssignments(measurementId, 'ping', toProbes(PROBE_A, PROBE_B));
+		const measurementCreatedAt = new Date(oldHour);
+		const measurementId = generateMeasurementId(measurementCreatedAt);
+		probeTestStats.recordAssignments(measurementId, 'ping', toProbes(PROBE_A, PROBE_B), measurementCreatedAt);
 		probeTestStats.recordResult(measurementId, '0', { status: 'finished' });
 		probeTestStats.recordResult(measurementId, '1', { status: 'failed', failureSource: 'target' });
 		await waitForCommands();
@@ -237,12 +263,12 @@ describe('Probe test stats collection and persistence', () => {
 
 	it('rejects new assignments but settles results and persists buckets while Redis is out of memory', async () => {
 		const measurementId = createMeasurementId();
-		probeTestStats.recordAssignments(measurementId, 'ping', toProbes(PROBE_A, PROBE_A));
+		probeTestStats.recordAssignments(measurementId, 'ping', toProbes(PROBE_A, PROBE_A), createdAt);
 
 		const errorSpy = sandbox.spy(metricsAgent, 'recordProbeTestStatsError');
 		await redis.configSet('maxmemory', '1');
 
-		probeTestStats.recordAssignments(createMeasurementId(), 'ping', toProbes(PROBE_B));
+		probeTestStats.recordAssignments(createMeasurementId(), 'ping', toProbes(PROBE_B), createdAt);
 		probeTestStats.recordResult(measurementId, '0', { status: 'finished' });
 		await waitForCommands();
 
@@ -259,7 +285,7 @@ describe('Probe test stats collection and persistence', () => {
 		const errorSpy = sandbox.spy(metricsAgent, 'recordProbeTestStatsError');
 
 		const measurementId = createMeasurementId();
-		probeTestStats.recordAssignments(measurementId, 'ping', toProbes(PROBE_A));
+		probeTestStats.recordAssignments(measurementId, 'ping', toProbes(PROBE_A), createdAt);
 		probeTestStats.recordResult(measurementId, '0', { status: 'finished' });
 		await setTimeout(10);
 
@@ -268,7 +294,7 @@ describe('Probe test stats collection and persistence', () => {
 
 	it('reports the flush backlog', async () => {
 		const measurementId = createMeasurementId();
-		probeTestStats.recordAssignments(measurementId, 'ping', toProbes(PROBE_A, PROBE_B));
+		probeTestStats.recordAssignments(measurementId, 'ping', toProbes(PROBE_A, PROBE_B), createdAt);
 
 		const backlog = await probeTestStats.getFlushBacklog();
 		expect(backlog.count).to.equal(1);

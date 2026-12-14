@@ -15,6 +15,7 @@ const MAX_MEASUREMENT_DURATION = (config.get<number>('measurement.timeout') + 5)
 const SETTLE_DELAY = 60 * 1000;
 const MAX_FLUSH_INTERVAL = 60 * 1000;
 const FLUSH_LEASE_TIME = 3 * 60 * 1000;
+const CREATED_TTL = 2 * HOUR;
 const ERROR_LOG_INTERVAL = 60 * 1000;
 
 const KEY_PREFIX = 'gp:probe-test-stats:{probe-test-stats}';
@@ -34,7 +35,7 @@ const getProbeTestOutcome = (result: Pick<TestResult, 'status' | 'failureSource'
 
 const getBucketKeys = (hour: number) => {
 	const prefix = `${KEY_PREFIX}:${hour}`;
-	return { pending: `${prefix}:pending`, counters: `${prefix}:counters`, lease: `${prefix}:lease` };
+	return { pending: `${prefix}:pending`, counters: `${prefix}:counters`, created: `${prefix}:created`, lease: `${prefix}:lease` };
 };
 
 const getBucketHour = (measurementId: string) => {
@@ -52,23 +53,23 @@ export class ProbeTestStats {
 		private readonly storage: ProbeTestStatsStorage,
 	) {}
 
-	recordAssignments (measurementId: string, type: RequestType, probes: Map<number, ServerProbe>): void {
+	recordAssignments (measurementId: string, type: RequestType, probes: Map<number, ServerProbe>, createdAt: Date): void {
 		if (probes.size === 0) {
 			return;
 		}
 
 		const hour = getBucketHour(measurementId);
-		const { pending, counters } = getBucketKeys(hour);
+		const { pending, counters, created } = getBucketKeys(hour);
 		const tests = Array.from(probes, ([ testId, probe ]) => ({ testKey: getTestKey(measurementId, testId), base: `${probe.uuid}:${type}` }));
 
-		this.redis.recordProbeTestAssignments(pending, counters, BUCKETS_KEY, hour, tests)
+		this.redis.recordProbeTestAssignments(pending, counters, created, BUCKETS_KEY, hour, CREATED_TTL, measurementId, createdAt.getTime(), tests)
 			.catch(error => this.onError('assignment', error));
 	}
 
 	recordResult (measurementId: string, testId: string, result: Pick<TestResult, 'status' | 'failureSource'>): void {
-		const { pending, counters } = getBucketKeys(getBucketHour(measurementId));
+		const { pending, counters, created } = getBucketKeys(getBucketHour(measurementId));
 
-		this.redis.settleProbeTests(pending, counters, getProbeTestOutcome(result), [ getTestKey(measurementId, testId) ])
+		this.redis.settleProbeTests(pending, counters, created, getProbeTestOutcome(result), [ getTestKey(measurementId, testId) ])
 			.catch(error => this.onError('result', error));
 	}
 
@@ -77,9 +78,9 @@ export class ProbeTestStats {
 			return;
 		}
 
-		const { pending, counters } = getBucketKeys(getBucketHour(measurementId));
+		const { pending, counters, created } = getBucketKeys(getBucketHour(measurementId));
 
-		this.redis.settleProbeTests(pending, counters, 'timedOut', testIds.map(testId => getTestKey(measurementId, testId)))
+		this.redis.settleProbeTests(pending, counters, created, 'timedOut', testIds.map(testId => getTestKey(measurementId, testId)))
 			.catch(error => this.onError('timeout', error));
 	}
 
@@ -116,16 +117,16 @@ export class ProbeTestStats {
 	}
 
 	private async flushBucket (hour: number): Promise<void> {
-		const { pending, counters, lease } = getBucketKeys(hour);
+		const { pending, counters, created, lease } = getBucketKeys(hour);
 		const now = Date.now();
-		const values = await this.redis.claimProbeTestStats(pending, counters, lease, now, now + FLUSH_LEASE_TIME);
+		const claim = await this.redis.claimProbeTestStats(pending, counters, created, lease, now, now + FLUSH_LEASE_TIME);
 
-		if (!values) {
+		if (!claim) {
 			return;
 		}
 
-		await this.storage.writeHourly(this.toRows(hour, values));
-		await this.redis.multi().unlink([ pending, counters, lease ]).zRem(BUCKETS_KEY, hour.toString()).exec();
+		await this.storage.writeHourly(this.toRows(hour, claim.counters));
+		await this.redis.multi().unlink([ pending, counters, created, lease ]).zRem(BUCKETS_KEY, hour.toString()).exec();
 	}
 
 	private toRows (hour: number, values: Record<string, string>): ProbeTestStatsRow[] {
