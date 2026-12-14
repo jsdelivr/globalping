@@ -4,7 +4,7 @@ import { timeSeriesClient } from '../lib/sql/client.js';
 import type { RequestType } from '../measurement/types.js';
 import { PROBE_TEST_OUTCOMES } from './test-runs-storage.js';
 
-const PROBE_TEST_TYPES: RequestType[] = [ 'ping', 'traceroute', 'dns', 'http', 'mtr' ];
+export const PROBE_TEST_TYPES: RequestType[] = [ 'ping', 'traceroute', 'dns', 'http', 'mtr' ];
 const PROBE_TEST_COUNTERS = [ 'assigned', ...PROBE_TEST_OUTCOMES ] as const;
 
 export type ProbeTestCounter = typeof PROBE_TEST_COUNTERS[number];
