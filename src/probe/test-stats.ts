@@ -3,9 +3,12 @@ import _ from 'lodash';
 import { scopedLogger } from '../lib/logger.js';
 import { metricsAgent } from '../lib/metrics.js';
 import { getPersistentNoEvictionRedisClient, type RedisClient } from '../lib/redis/persistent-no-eviction-client.js';
+import type { SettledProbeTest } from '../lib/redis/scripts.js';
 import { parseMeasurementId } from '../measurement/id.js';
 import type { FailureSource, RequestType, TestResult } from '../measurement/types.js';
 import type { ServerProbe } from './types.js';
+import { getProbeTestRuns, type ProbeTestRuns } from './test-runs.js';
+import type { ProbeTestOutcome, ProbeTestRun } from './test-runs-storage.js';
 import { createEmptyCounters, getProbeTestStatsStorage, type ProbeTestCounter, type ProbeTestStatsRow, type ProbeTestStatsStorage } from './test-stats-storage.js';
 
 const logger = scopedLogger('probe-test-stats');
@@ -20,8 +23,6 @@ const ERROR_LOG_INTERVAL = 60 * 1000;
 
 const KEY_PREFIX = 'gp:probe-test-stats:{probe-test-stats}';
 const BUCKETS_KEY = `${KEY_PREFIX}:buckets`;
-
-type ProbeTestOutcome = Exclude<ProbeTestCounter, 'assigned'>;
 
 const FAILURE_SOURCE_OUTCOMES: Record<FailureSource, ProbeTestOutcome> = {
 	target: 'failedTarget',
@@ -45,12 +46,25 @@ const getBucketHour = (measurementId: string) => {
 
 const getTestKey = (measurementId: string, testId: string | number) => `${measurementId}_${testId}`;
 
+// A run is dated by the creation of its measurement. Tests assigned by an API version that did not store creation times have none and get no run.
+const toRuns = (tests: SettledProbeTest[], outcome: ProbeTestOutcome): ProbeTestRun[] => tests.flatMap(({ testKey, base, createdAt }) => {
+	if (createdAt === null) {
+		return [];
+	}
+
+	const [ measurementId, testId ] = testKey.split('_') as [ string, string ];
+	const [ probeUuid, testType ] = base.split(':') as [ string, RequestType ];
+
+	return [{ probeUuid, timestamp: new Date(createdAt), measurementId, testId: Number(testId), testType, outcome }];
+});
+
 export class ProbeTestStats {
 	private readonly logError = _.throttle((operation: string, error: unknown) => logger.error(`Probe test stats ${operation} operation failed.`, error), ERROR_LOG_INTERVAL, { trailing: false });
 
 	constructor (
 		private readonly redis: RedisClient,
 		private readonly storage: ProbeTestStatsStorage,
+		private readonly runs: ProbeTestRuns,
 	) {}
 
 	recordAssignments (measurementId: string, type: RequestType, probes: Map<number, ServerProbe>, createdAt: Date): void {
@@ -68,8 +82,10 @@ export class ProbeTestStats {
 
 	recordResult (measurementId: string, testId: string, result: Pick<TestResult, 'status' | 'failureSource'>): void {
 		const { pending, counters, created } = getBucketKeys(getBucketHour(measurementId));
+		const outcome = getProbeTestOutcome(result);
 
-		this.redis.settleProbeTests(pending, counters, created, getProbeTestOutcome(result), [ getTestKey(measurementId, testId) ])
+		this.redis.settleProbeTests(pending, counters, created, outcome, [ getTestKey(measurementId, testId) ])
+			.then(settled => this.runs.record(toRuns(settled, outcome)))
 			.catch(error => this.onError('result', error));
 	}
 
@@ -81,6 +97,7 @@ export class ProbeTestStats {
 		const { pending, counters, created } = getBucketKeys(getBucketHour(measurementId));
 
 		this.redis.settleProbeTests(pending, counters, created, 'timedOut', testIds.map(testId => getTestKey(measurementId, testId)))
+			.then(settled => this.runs.record(toRuns(settled, 'timedOut')))
 			.catch(error => this.onError('timeout', error));
 	}
 
@@ -125,6 +142,8 @@ export class ProbeTestStats {
 			return;
 		}
 
+		// Record the runs before writing the counts: the claim has already deleted the pending tests, so a retry after a failed write would not return them again.
+		this.runs.record(toRuns(claim.pending, 'timedOut'));
 		await this.storage.writeHourly(this.toRows(hour, claim.counters));
 		await this.redis.multi().unlink([ pending, counters, created, lease ]).zRem(BUCKETS_KEY, hour.toString()).exec();
 	}
@@ -151,7 +170,7 @@ let probeTestStats: ProbeTestStats;
 
 export const getProbeTestStats = () => {
 	if (!probeTestStats) {
-		probeTestStats = new ProbeTestStats(getPersistentNoEvictionRedisClient(), getProbeTestStatsStorage());
+		probeTestStats = new ProbeTestStats(getPersistentNoEvictionRedisClient(), getProbeTestStatsStorage(), getProbeTestRuns());
 	}
 
 	return probeTestStats;
