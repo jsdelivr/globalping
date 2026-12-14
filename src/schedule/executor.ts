@@ -130,7 +130,8 @@ export class StreamScheduleExecutor {
 				continue;
 			}
 
-			const probesChunks = _.chunk(this.locationFilter.filterByIpVersion(localProbes, this.getIpVersion(configuration)), chunkSize);
+			const localProbesFilteredByIpVersion = this.locationFilter.filterByIpVersion(localProbes, this.getMeasurementIpVersion(configuration));
+			const probesChunks = _.chunk(localProbesFilteredByIpVersion, chunkSize);
 
 			const timeout = getMeasurementTimeout(configuration.measurement_type, configuration.measurement_options);
 			const requestBase = {
@@ -161,7 +162,7 @@ export class StreamScheduleExecutor {
 		}
 	}
 
-	private getIpVersion (configuration: Schedule['configurations'][number]): 4 | 6 {
+	private getMeasurementIpVersion (configuration: Schedule['configurations'][number]): 4 | 6 {
 		const options = configuration.measurement_options;
 
 		if (options.ipVersion) {
@@ -170,8 +171,8 @@ export class StreamScheduleExecutor {
 
 		// Same default as the probe: DNS takes the family of an IP resolver, other types of an IP target.
 		const resolver = 'resolver' in options ? options.resolver : undefined;
-		const ipLiteral = configuration.measurement_type === 'dns' ? resolver : configuration.measurement_target;
-		return ipLiteral && isIPv6(ipLiteral) ? 6 : 4;
+		const host = configuration.measurement_type === 'dns' ? resolver : configuration.measurement_target;
+		return host && isIPv6(host) ? 6 : 4;
 	}
 
 	private getFilteredLocalProbes (schedule: Schedule) {
