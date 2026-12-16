@@ -415,6 +415,11 @@ Feel free to reach out if you need a custom limit for your API key.
 
 We're happy to provide free credits for researchers, non-profits, and other open-source projects.
 
+## Security and abuse
+Please [report security vulnerabilities privately on GitHub](https://github.com/jsdelivr/globalping/security/advisories/new) or email [d@globalping.io](mailto:d@globalping.io).
+
+For suspected abuse, email [d@globalping.io](mailto:d@globalping.io) with the source IP, destination, and UTC timestamp. If you wish to block all HTTP requests from Globalping probes, you can do so on your end by blocking requests with a `User-Agent` containing `globalping probe`.
+
 ## Support and feedback
 If you are stuck or want to give us your feedback, please [open a new issue](https://github.com/jsdelivr/globalping/issues).
 
