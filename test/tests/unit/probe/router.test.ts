@@ -1244,6 +1244,44 @@ describe('probe router', () => {
 			expect(onlineProbesMap.get(0)?.location.country).to.equal('PL');
 		});
 
+		it('should assign a probe matching several prev measurement ips only once', async () => {
+			const probes: Array<DeepPartial<ServerProbe>> = [
+				await buildProbe('socket-1', { continent: 'EU', country: 'PL' }, { ipAddress: '2.2.2.2', altIpAddresses: [ '1.2.3.4' ] }),
+			];
+			setProbes(probes as never);
+			store.getMeasurementIps.resolves([ '2.2.2.2', '1.2.3.4' ]);
+
+			store.getMeasurement.resolves({
+				results: [{
+					probe: {
+						continent: 'EU',
+						country: 'PL',
+						city: 'Warsaw',
+						network: 'Liberty Global B.V.',
+						tags: [],
+					},
+				}, {
+					probe: {
+						continent: 'EU',
+						country: 'DE',
+						city: 'Berlin',
+						network: 'Deutsche Telekom AG',
+						tags: [],
+					},
+				}],
+			});
+
+			const { onlineProbesMap, allProbes } = await router.findMatchingProbes({ locations: mockedMeasurementId } as UserRequest);
+
+			expect(onlineProbesMap.size).to.equal(1);
+			expect(onlineProbesMap.get(0)?.client).to.equal('socket-1');
+			expect(allProbes.length).to.equal(2);
+			expect(allProbes[0]!.status).to.equal('ready');
+			expect(allProbes[1]!.status).to.equal('offline');
+			expect(allProbes[1]!.ipAddress).to.equal('1.2.3.4');
+			expect(allProbes[1]!.location.country).to.equal('DE');
+		});
+
 		it('should not find probes without errors by prev measurement id in magic field if no such measurement found', async () => {
 			const probes: Array<DeepPartial<ServerProbe>> = [
 				await buildProbe('socket-1', { continent: 'EU', country: 'PL' }),
