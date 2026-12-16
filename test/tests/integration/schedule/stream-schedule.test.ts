@@ -429,6 +429,36 @@ describe('Stream schedule execution', () => {
 		expect(requestHandlerStub2.callCount).to.equal(0);
 	});
 
+	it('skips probes on a metered connection', async () => {
+		const requestHandlerStub1 = sandbox.stub();
+		const requestHandlerStub2 = sandbox.stub();
+
+		const probe1 = await addFakeProbe({
+			'probe:measurement:request': requestHandlerStub1,
+		});
+
+		probe1.emit('probe:status:update', 'ready');
+		probe1.emit('probe:isIPv4Supported:update', true);
+
+		nockGeoIpProviders();
+
+		const probe2 = await addFakeProbe({
+			'probe:measurement:request': requestHandlerStub2,
+		});
+
+		probe2.emit('probe:status:update', 'ready');
+		probe2.emit('probe:isIPv4Supported:update', true);
+		probe2.emit('probe:settings:update', { meteredConnection: true });
+		await waitForProbesUpdate();
+
+		await insertSchedule(buildSchedule());
+
+		await clock.tickAsyncStepped(5000);
+
+		expect(requestHandlerStub1.callCount).to.be.greaterThan(0);
+		expect(requestHandlerStub2.callCount).to.equal(0);
+	});
+
 	describe('IP version', () => {
 		const addIpv4AndIpv6Probes = async () => {
 			const ipv4Handler = sandbox.stub();

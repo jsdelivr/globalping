@@ -176,7 +176,7 @@ export class StreamScheduleExecutor {
 	}
 
 	private getFilteredLocalProbes (schedule: Schedule) {
-		const localProbes = this.syncedProbeList.getLocalProbes().filter(probe => probe.status === 'ready');
+		const localProbes = this.syncedProbeList.getLocalProbes().filter(probe => probe.status === 'ready' && !probe.settings.meteredConnection);
 
 		if (schedule.locations.length === 0) {
 			return localProbes;
