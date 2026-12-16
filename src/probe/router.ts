@@ -115,12 +115,15 @@ export class ProbeRouter {
 		const request: MeasurementRequest = { ...userRequest, limit: prevMeasurement.limit, locations: prevMeasurement.locations };
 		const onlineProbesMap: Map<number, ServerProbe> = new Map();
 		const allProbes: (ServerProbe | OfflineProbe)[] = [];
+		const assignedProbes = new Set<ServerProbe>();
 
 		for (let i = 0; i < prevIps.length; i++) {
 			const ip = prevIps[i]!;
 			const connectedProbe = ipToConnectedProbe.get(ip);
 
-			if (connectedProbe) {
+			// A probe may now hold several of the previous IPs through its alt IPs, but it runs one test per measurement.
+			if (connectedProbe && !assignedProbes.has(connectedProbe)) {
+				assignedProbes.add(connectedProbe);
 				onlineProbesMap.set(i, connectedProbe);
 				allProbes.push(connectedProbe);
 			} else {
