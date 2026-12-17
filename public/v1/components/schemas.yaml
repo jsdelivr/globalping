@@ -461,6 +461,9 @@ components:
           description: |
             The HTTP request properties.
             The percent-encoded `path` and `query` are limited to 8 KiB in total, and to 16 KiB together with all `headers`.
+
+            Setting a custom `path`, `query`, or `headers` requires authentication.
+            A `path` doesn't count when it's `/robots.txt`, `/favicon.ico`, or under `/.well-known/`, or when its last segment starts with `globalping-` and all previous segments match `[A-Za-z0-9_-]+`.
           additionalProperties: false
           properties:
             host:
@@ -478,7 +481,7 @@ components:
             headers:
               type: object
               description: |
-                Additional request headers. Note that the `Host` and `User-Agent` are reserved and internally overridden.
+                Additional request headers. Note that the `Connection`, `Host`, and `User-Agent` headers are reserved and internally overridden.
                 Limited to a maximum of 32 cookies across all `Cookie` headers.
               additionalProperties:
                 type: string

@@ -9,6 +9,7 @@ import { metricsAgent } from '../lib/metrics.js';
 import type { MeasurementStore } from './store.js';
 import { getMeasurementStore } from './store.js';
 import { checkHttpRequestWaf } from './schema/http-request-waf.js';
+import { checkHttpAuth } from './http-auth.js';
 import type { MeasurementRequest, MeasurementResultMessage, MeasurementProgressMessage, UserRequest, MeasurementRequestMessage } from './types.js';
 import { checkPostMeasurementRateLimit, precheckPostMeasurementRateLimit } from '../lib/rate-limiter/rate-limiter-post.js';
 import type { ExtendedContext } from '../types.js';
@@ -24,6 +25,8 @@ export class MeasurementRunner {
 
 	async run (ctx: ExtendedContext): Promise<{ measurementId: string; probesCount: number }> {
 		const userRequest = ctx.request.body as UserRequest;
+
+		checkHttpAuth(ctx, userRequest);
 		await this.precheckRateLimit(ctx, userRequest);
 		await checkHttpRequestWaf(ctx, userRequest);
 

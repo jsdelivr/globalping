@@ -411,6 +411,7 @@ describe('MeasurementRunner', () => {
 			request: {
 				body: request,
 			},
+			state: {},
 		} as unknown as ExtendedContext).catch((err: unknown) => err);
 		expect(err).to.deep.equal(createHttpError(422, 'No matching IPv4 probes available.', { type: 'no_probes_found' }));
 	});
@@ -523,5 +524,24 @@ describe('MeasurementRunner', () => {
 		expect(err).to.equal(error);
 		expect(router.findMatchingProbes.callCount).to.equal(0);
 		expect(store.createMeasurement.callCount).to.equal(0);
+	});
+
+	it('should check http authentication before the rate limit', async () => {
+		const err = await runner.run({
+			set,
+			get: (name: string) => name === 'X-Globalping-Preview' ? 'http-auth' : '',
+			req,
+			request: {
+				body: {
+					type: 'http',
+					target: 'jsdelivr.com',
+					measurementOptions: { request: { method: 'HEAD', path: '/a', query: '', headers: {} } },
+				},
+			},
+			state: {},
+		} as unknown as ExtendedContext).catch((err: unknown) => err);
+
+		expect(err).to.have.property('status', 401);
+		expect(precheckRateLimit.callCount).to.equal(0);
 	});
 });
