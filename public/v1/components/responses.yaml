@@ -83,7 +83,7 @@ components:
                   type: authentication_required
                   message: Authentication is required for HTTP measurements with custom path and query.
                 links:
-                  documentation: https://globalping.io/blog/http-measurements-sign-in/
+                  documentation: https://globalping.io/blog/http-measurements-authentication/
     '404':
       description: |
         If the API couldn't find the requested resource, it returns status `404 Not Found`
