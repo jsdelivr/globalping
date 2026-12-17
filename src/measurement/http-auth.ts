@@ -19,7 +19,7 @@ const listFormat = new Intl.ListFormat('en', { type: 'conjunction' });
 const allowedPaths = [
 	/^\/?$/,
 	/^\/(?:robots\.txt|favicon\.ico)$/,
-	/^\/\.well-known(?:\/[A-Za-z0-9._-]+)+$/,
+	/^\/\.well-known(?:\/[A-Za-z0-9._-]+)*\/?$/,
 	/^(?:\/[A-Za-z0-9_-]+)*\/globalping-[A-Za-z0-9._-]+$/,
 ];
 
