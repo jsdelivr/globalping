@@ -71,8 +71,9 @@ export const checkHttpAuth = (ctx: ExtendedContext, userRequest: UserRequest): v
 	}
 
 	if (mode === 'warn') {
+		const title = `Anonymous HTTP measurements with custom ${listFormat.format(inputs)} are deprecated`;
 		ctx.set('Deprecation', `@${Date.parse(deprecationDate) / 1000}`);
 		ctx.set('Sunset', new Date(sunsetDate).toUTCString());
-		ctx.append('Link', [ `<${infoUrl}>; rel="deprecation"; type="text/html"`, `<${infoUrl}>; rel="sunset"; type="text/html"` ]);
+		ctx.append('Link', [ 'deprecation', 'sunset' ].map(rel => `<${infoUrl}>; rel="${rel}"; type="text/html"; title="${title}"`));
 	}
 };

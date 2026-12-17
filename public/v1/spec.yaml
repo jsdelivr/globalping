@@ -51,7 +51,7 @@ info:
 
     - `Deprecation` - the request relies on deprecated behavior that may change or be removed in the future.
     - `Sunset` - when that behavior is planned to stop working.
-    - `Link` with `rel="deprecation"` or `rel="sunset"` - where to find more information.
+    - `Link` with `rel="deprecation"` or `rel="sunset"` - where to find more information, optionally with a short summary in its `title`.
 
     We recommend monitoring for these headers, so you can update your app before the change takes effect.
   version: 1.0.0
