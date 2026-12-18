@@ -462,7 +462,7 @@ components:
             The HTTP request properties.
             The percent-encoded `path` and `query` are limited to 8 KiB in total, and to 16 KiB together with all `headers`.
 
-            Setting a custom `path`, `query`, or `headers` requires authentication.
+            Setting custom `path`, `query`, or `headers` requires authentication.
             A `path` doesn't count when it's `/robots.txt`, `/favicon.ico`, or under `/.well-known/`, or when its last segment starts with `globalping-` and all previous segments match `[A-Za-z0-9_-]+`.
           additionalProperties: false
           properties:

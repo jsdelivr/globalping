@@ -24,7 +24,7 @@ info:
     | **Limits** |||
     | Get current rate limits | no limit | no limit |
 
-    \*HTTP measurements with a custom path, query, or headers require authentication.
+    \*HTTP measurements with custom path, query, or headers require authentication.
 
     \*\*Additional measurements may be created by spending credits. Each test above the limit costs one credit. Learn more about credits on the [Globalping website](https://globalping.io/credits).
 
