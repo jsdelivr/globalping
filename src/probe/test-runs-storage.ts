@@ -1,6 +1,7 @@
 import _ from 'lodash';
 import type { Knex } from 'knex';
 import { timeSeriesClient } from '../lib/sql/client.js';
+import { escapeLikePattern } from '../lib/sql/utils.js';
 import type { RequestType } from '../measurement/types.js';
 
 export const PROBE_TEST_OUTCOMES = [ 'finished', 'failedTarget', 'failedResolver', 'failedInternal', 'timedOut' ] as const;
@@ -16,12 +17,15 @@ export type ProbeTestRun = {
 	outcome: ProbeTestOutcome;
 };
 
+// A cursor without a measurement id points at the start of its millisecond.
 export type ProbeTestRunsCursor = Pick<ProbeTestRun, 'timestamp' | 'measurementId'>;
 
 export type ProbeTestRunsFilters = {
+	after?: ProbeTestRunsCursor | undefined;
 	before?: ProbeTestRunsCursor | undefined;
 	outcomes?: ProbeTestOutcome[] | undefined;
 	types?: RequestType[] | undefined;
+	search?: string | undefined;
 };
 
 type ProbeTestRunsReadResult = {
@@ -41,7 +45,7 @@ export class ProbeTestRunsStorage {
 		}
 	}
 
-	async readRuns (probeUuid: string, { before, outcomes, types }: ProbeTestRunsFilters): Promise<ProbeTestRunsReadResult> {
+	async readRuns (probeUuid: string, { after, before, outcomes, types, search }: ProbeTestRunsFilters): Promise<ProbeTestRunsReadResult> {
 		const query = this.sql<ProbeTestRun>(TABLE)
 			.where('probeUuid', probeUuid)
 			.whereRaw(`"timestamp" >= now() - interval '3 days'`);
@@ -54,7 +58,15 @@ export class ProbeTestRunsStorage {
 			void query.whereIn('testType', types);
 		}
 
+		if (search) {
+			void query.whereRaw('"measurementId" LIKE ?', [ `%${escapeLikePattern(search)}%` ]);
+		}
+
 		// Several runs of a probe can share a millisecond, but a probe runs at most one test of a measurement, so the measurement id completes the order.
+		if (after) {
+			void query.whereRaw('("timestamp", "measurementId") > (?, ?)', [ after.timestamp, after.measurementId ]);
+		}
+
 		if (before) {
 			void query.whereRaw('("timestamp", "measurementId") < (?, ?)', [ before.timestamp, before.measurementId ]);
 		}

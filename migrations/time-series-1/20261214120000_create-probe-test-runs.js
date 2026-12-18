@@ -2,7 +2,7 @@ export const up = async (db) => {
 	await db.schema.createTable('probe_test_run', (table) => {
 		table.uuid('probeUuid').notNullable();
 		table.timestamp('timestamp', { useTz: true, precision: 3 }).notNullable();
-		table.text('measurementId').notNullable();
+		table.specificType('measurementId', 'text COLLATE "C"').notNullable();
 		table.integer('testId').notNullable();
 		table.text('testType').notNullable();
 		table.text('outcome').notNullable();

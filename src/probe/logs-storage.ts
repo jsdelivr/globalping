@@ -1,6 +1,7 @@
 import type { Knex } from 'knex';
 import type { LogMessage } from './handler/logs.js';
 import { timeSeriesClient } from '../lib/sql/client.js';
+import { escapeLikePattern } from '../lib/sql/utils.js';
 
 const READ_LIMIT = 1000;
 const CLEANUP_INTERVAL = 10_000n;
@@ -27,11 +28,6 @@ type ProbeLogReadResult = {
 	firstId: string | null;
 	hasOlder: boolean;
 };
-
-const escapeLikePattern = (value: string) => value
-	.replaceAll('\\', '\\\\')
-	.replaceAll('%', '\\%')
-	.replaceAll('_', '\\_');
 
 export class ProbeLogsStorage {
 	constructor (private readonly sql: Knex) {}

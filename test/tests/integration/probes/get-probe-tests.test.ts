@@ -38,6 +38,18 @@ describe('Get Probe Tests', () => {
 	const toTest = (run: Run) => ({ ...run, timestamp: new Date(run.timestamp).toISOString() });
 	const toCursor = (run: Run) => `${run.timestamp}_${run.measurementId}`;
 
+	const getDatabaseTime = async () => {
+		const { rows } = await timeSeriesClient.raw<{ rows: [{ now: Date }] }>('SELECT now() AS "now"');
+		return rows[0].now.getTime();
+	};
+
+	const getTests = async (query = '') => {
+		const response = await requestAgent.get(`/v1/probes/${PROBE_ID}/tests${query && `?${query}`}`).set('Cookie', await getOwnerCookie()).send().expect(200);
+		return response.body;
+	};
+
+	const getTestsWithoutLiveCursor = async (query = '') => _.omit(await getTests(query), 'liveCursor');
+
 	before(async () => {
 		user = await createUser(dashboardClient);
 		viewerOrg = await createOrg(dashboardClient, { members: [{ userId: user.id, role: 'viewer' }] });
@@ -50,9 +62,8 @@ describe('Get Probe Tests', () => {
 		sandbox = sinon.createSandbox();
 		getByIdStub = sandbox.stub(getIoContext().adoptedProbes, 'getById').returns(mockAdoption);
 
-		// The three day window is evaluated by the database, so the times of the runs are derived from its clock.
-		const { rows } = await timeSeriesClient.raw<{ rows: [{ now: Date }] }>('SELECT now() AS "now"');
-		now = rows[0].now.getTime();
+		// The time windows are evaluated by the database, so the times of the runs are derived from its clock.
+		now = await getDatabaseTime();
 	});
 
 	afterEach(() => {
@@ -98,7 +109,7 @@ describe('Get Probe Tests', () => {
 		await insertRuns([{ timestamp: now - 3 * DAY - MINUTE, measurementId: 'measurement0', testId: 0, testType: 'ping', outcome: 'finished' }]);
 		await insertRuns([{ timestamp: now - MINUTE, measurementId: 'measurement4', testId: 0, testType: 'ping', outcome: 'finished' }], OTHER_PROBE_UUID);
 
-		await requestAgent.get(`/v1/probes/${PROBE_ID}/tests`).set('Cookie', await getOwnerCookie()).send().expect(200).expect({
+		expect(await getTestsWithoutLiveCursor()).to.deep.equal({
 			tests: runs.map(toTest),
 			cursor: toCursor(runs[2]!),
 			hasOlder: false,
@@ -116,10 +127,9 @@ describe('Get Probe Tests', () => {
 		];
 
 		await insertRuns(runs);
-		const cookie = await getOwnerCookie();
 
 		const expectTests = async (query: string, expectedRuns: Run[]) => {
-			await requestAgent.get(`/v1/probes/${PROBE_ID}/tests?${query}`).set('Cookie', cookie).send().expect(200).expect({
+			expect(await getTestsWithoutLiveCursor(query), query).to.deep.equal({
 				tests: expectedRuns.map(toTest),
 				cursor: expectedRuns.length ? toCursor(expectedRuns.at(-1)!) : null,
 				hasOlder: false,
@@ -146,15 +156,13 @@ describe('Get Probe Tests', () => {
 		}));
 
 		await insertRuns(runs);
-		const cookie = await getOwnerCookie();
 
 		const readPages = async (filter: string) => {
 			const pages: Array<{ tests: unknown[]; cursor: string | null; hasOlder: boolean }> = [];
 
 			do {
 				const before = pages.length ? `&before=${pages.at(-1)!.cursor}` : '';
-				const response = await requestAgent.get(`/v1/probes/${PROBE_ID}/tests?${filter}${before}`).set('Cookie', cookie).send().expect(200);
-				pages.push(response.body);
+				pages.push(await getTests(`${filter}${before}`));
 			} while (pages.at(-1)!.hasOlder);
 
 			return pages;
@@ -174,15 +182,94 @@ describe('Get Probe Tests', () => {
 		expect(finishedPages.flatMap(page => page.tests)).to.deep.equal(sortedRuns.filter(run => run.outcome === 'finished').map(toTest));
 	});
 
+	it('returns a live cursor 5 seconds before the request, whatever the filters match', async () => {
+		await insertRuns([{ timestamp: now - MINUTE, measurementId: 'measurement1', testId: 0, testType: 'ping', outcome: 'finished' }]);
+
+		for (const query of [ '', 'outcomes=timedOut', 'search=nothing&types=dns' ]) {
+			const requestedAt = Date.now();
+			const { liveCursor } = await getTests(query);
+			const respondedAt = Date.now();
+
+			expect(liveCursor, query).to.match(/^\d{13}$/);
+			expect(Number(liveCursor), query).to.be.within(requestedAt - 5000, respondedAt - 5000);
+		}
+	});
+
+	it('returns the tests after a cursor, including the ones written after an earlier read', async () => {
+		const runs: Run[] = [
+			{ timestamp: now - 20_000, measurementId: 'measurement3', testId: 0, testType: 'ping', outcome: 'finished' },
+			{ timestamp: now - 30_000, measurementId: 'measurement2', testId: 0, testType: 'ping', outcome: 'failedTarget' },
+			{ timestamp: now - 40_000, measurementId: 'measurement1', testId: 0, testType: 'ping', outcome: 'finished' },
+		];
+
+		await insertRuns(runs);
+		const liveCursor = `${now - 30_000}`;
+		expect((await getTests(`after=${liveCursor}`)).tests).to.deep.equal(runs.slice(0, 2).map(toTest));
+
+		const lateRun: Run = { timestamp: now - 25_000, measurementId: 'measurement4', testId: 0, testType: 'dns', outcome: 'timedOut' };
+		await insertRuns([ lateRun ]);
+
+		expect(await getTestsWithoutLiveCursor(`after=${liveCursor}`)).to.deep.equal({
+			tests: [ runs[0]!, lateRun, runs[1]! ].map(toTest),
+			cursor: toCursor(runs[1]!),
+			hasOlder: false,
+		});
+
+		expect((await getTests(`after=${toCursor(runs[1]!)}`)).tests).to.deep.equal([ runs[0]!, lateRun ].map(toTest));
+	});
+
+	it('pages through the tests between two cursors', async () => {
+		const runs: Run[] = _.range(150).map(index => ({
+			timestamp: now - MINUTE - index * 1000,
+			measurementId: `measurement${index.toString().padStart(3, '0')}`,
+			testId: 0,
+			testType: 'ping',
+			outcome: 'finished',
+		}));
+
+		await insertRuns(runs);
+		const after = `${now - MINUTE - 149_000}`;
+
+		const newest = await getTestsWithoutLiveCursor(`after=${after}`);
+		expect(newest).to.deep.equal({ tests: runs.slice(0, 100).map(toTest), cursor: toCursor(runs[99]!), hasOlder: true });
+
+		const older = await getTestsWithoutLiveCursor(`after=${after}&before=${newest['cursor']}`);
+		expect(older).to.deep.equal({ tests: runs.slice(100).map(toTest), cursor: toCursor(runs[149]!), hasOlder: false });
+	});
+
+	it('finds the tests whose measurement id contains the search text', async () => {
+		const runs: Run[] = [
+			{ timestamp: now - MINUTE, measurementId: 'abcXYZ1', testId: 0, testType: 'ping', outcome: 'finished' },
+			{ timestamp: now - 2 * MINUTE, measurementId: 'ABCxyz2', testId: 0, testType: 'ping', outcome: 'failedTarget' },
+			{ timestamp: now - 3 * MINUTE, measurementId: 'q_3', testId: 0, testType: 'dns', outcome: 'timedOut' },
+			{ timestamp: now - 4 * MINUTE, measurementId: 'q%4', testId: 0, testType: 'dns', outcome: 'finished' },
+		];
+
+		await insertRuns(runs);
+
+		const expectSearch = async (query: string, expectedRuns: Run[]) => {
+			const { tests } = await getTests(query);
+			expect(tests, query).to.deep.equal(expectedRuns.map(toTest));
+		};
+
+		await expectSearch('search=cXY', [ runs[0]! ]);
+		await expectSearch('search=abc', [ runs[0]! ]);
+		await expectSearch('search=ABCxyz2', [ runs[1]! ]);
+		await expectSearch('search=_', [ runs[2]! ]);
+		await expectSearch('search=%25', [ runs[3]! ]);
+		await expectSearch('search=q&types=dns&outcomes=timedOut', [ runs[2]! ]);
+		await expectSearch('search=', runs);
+	});
+
 	it('accepts the lowest and the highest cursor', async () => {
 		await insertRuns([{ timestamp: now - MINUTE, measurementId: 'measurement1', testId: 0, testType: 'ping', outcome: 'finished' }]);
-		const cookie = await getOwnerCookie();
 
-		const lowest = await requestAgent.get(`/v1/probes/${PROBE_ID}/tests?before=1000000000000_0`).set('Cookie', cookie).send().expect(200);
-		expect(lowest.body).to.deep.equal({ tests: [], cursor: null, hasOlder: false });
-
-		const highest = await requestAgent.get(`/v1/probes/${PROBE_ID}/tests?before=9999999999999_${'z'.repeat(32)}`).set('Cookie', cookie).send().expect(200);
-		expect(highest.body.tests).to.have.length(1);
+		expect(await getTestsWithoutLiveCursor('before=1000000000000_0')).to.deep.equal({ tests: [], cursor: null, hasOlder: false });
+		expect(await getTestsWithoutLiveCursor('before=1000000000000')).to.deep.equal({ tests: [], cursor: null, hasOlder: false });
+		expect((await getTests(`before=9999999999999_${'z'.repeat(32)}`)).tests).to.have.length(1);
+		expect((await getTests('before=9999999999999')).tests).to.have.length(1);
+		expect((await getTests('after=1000000000000')).tests).to.have.length(1);
+		expect((await getTests(`after=9999999999999_${'z'.repeat(32)}`)).tests).to.have.length(0);
 	});
 
 	it('rejects unsupported parameters, list values and cursors', async () => {
@@ -190,16 +277,23 @@ describe('Get Probe Tests', () => {
 
 		const queries = [
 			'limit=10',
-			'after=1797242400123_measurement1',
 			'outcomes=',
 			'outcomes=failed',
 			'outcomes=assigned',
+			'outcomes=inProgress',
 			'outcomes=finished,',
 			'outcomes=,finished',
 			'outcomes=finished,finished',
 			'outcomes=finished,%20timedOut',
 			'outcomes=Finished',
 			'outcomes=finished&outcomes=timedOut',
+			`search=${'a'.repeat(33)}`,
+			'search=a&search=b',
+			'after=',
+			'after=measurement1',
+			'after=179724240012',
+			'after=1797242400123_',
+			'after=1797242400123_measurement-1',
 			'types=',
 			'types=icmp',
 			'types=ping,',
