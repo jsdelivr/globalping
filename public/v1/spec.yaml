@@ -51,7 +51,8 @@ info:
 
     - `Deprecation` - the request relies on deprecated behavior that may change or be removed in the future.
     - `Sunset` - when that behavior is planned to stop working.
-    - `Link` with `rel="deprecation"` or `rel="sunset"` - where to find more information, optionally with a short summary in its `title`.
+    - `Link` with `rel="deprecation"` or `rel="sunset"` - where to find more information about the change, optionally with a short summary in its `title`.
+      Each change has its own URL, so you can use it to deduplicate warnings.
 
     The `Link` header may also include an optional `audience` attribute, a space-separated list of who needs to act:
 
@@ -61,7 +62,7 @@ info:
     If `audience` is missing or has no recognized value, the warning is meant for `developers`.
 
     We recommend logging all these warnings, so you can update your app before the change takes effect.
-    Warnings meant for `users` should also be shown in your app's interface, with the documentation link if available.
+    Warnings meant for `users` should also be shown in your app's interface, with the documentation link.
     If users install your app themselves, such as a CLI or a plugin, consider also showing developer-only warnings that have a `Sunset` date, and suggest updating to a newer version.
   version: 1.0.0
   termsOfService: https://github.com/jsdelivr/globalping

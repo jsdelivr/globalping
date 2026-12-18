@@ -145,7 +145,7 @@ describe('HTTP measurement authentication', () => {
 				expectAllowed(response);
 				expect(response.headers['deprecation']).to.equal('@1797292800');
 				expect(response.headers['sunset']).to.equal('Mon, 22 Feb 2027 00:00:00 GMT');
-				const link = (rel: string) => `<https://blog.globalping.io/http-auth>; rel="${rel}"; type="text/html"; audience="developers users"; title="Anonymous HTTP measurements with custom ${name} are deprecated"`;
+				const link = (rel: string) => `<https://blog.globalping.io/http-auth>; rel="${rel}"; type="text/html"; audience="developers users"; title="Anonymous HTTP measurements with custom path, query, or headers are deprecated"`;
 				expect(response.headers['link']).to.match(new RegExp(`^${_.escapeRegExp(`${link('deprecation')}, ${link('sunset')}`)}, <.+>; rel="service-desc"`));
 			});
 		}

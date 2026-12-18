@@ -71,7 +71,7 @@ export const checkHttpAuth = (ctx: ExtendedContext, userRequest: UserRequest): v
 	}
 
 	if (mode === 'warn') {
-		const title = `Anonymous HTTP measurements with custom ${listFormat.format(inputs)} are deprecated`;
+		const title = 'Anonymous HTTP measurements with custom path, query, or headers are deprecated';
 		ctx.set('Deprecation', `@${Date.parse(deprecationDate) / 1000}`);
 		ctx.set('Sunset', new Date(sunsetDate).toUTCString());
 		ctx.append('Link', [ 'deprecation', 'sunset' ].map(rel => `<${infoUrl}>; rel="${rel}"; type="text/html"; audience="developers users"; title="${title}"`));
