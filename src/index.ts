@@ -9,6 +9,7 @@ import { flushRedisCache } from './lib/flush-redis-cache.js';
 import { MasterTermListener } from './lib/term-listener.js';
 import { initIPC } from './lib/ipc/ipc-master.js';
 import { startRuntimeFileRefresh, watchRuntimeFileRefresh } from './lib/runtime-files.js';
+import { initHttpRequestWaf } from './measurement/schema/http-request-waf.js';
 
 const logger = scopedLogger('index');
 const port = process.env['PORT'] ?? config.get<number>('server.port');
@@ -32,6 +33,7 @@ if (cluster.isPrimary) {
 	await flushRedisCache();
 	await redis.disconnect();
 	await persistentRedis.disconnect();
+	await initHttpRequestWaf();
 	initIPC();
 	let syncAdoptionsPid: number | null = null;
 

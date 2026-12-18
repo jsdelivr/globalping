@@ -29,6 +29,7 @@ import { initSubscriptionRedisClient } from '../src/lib/redis/subscription-clien
 import { dashboardClient, measurementStoreClient, timeSeriesClient } from '../src/lib/sql/client.js';
 import { populateLegalNames } from '../src/lib/geoip/legal-name-normalization.js';
 import { populateAsnData } from '../src/lib/geoip/asns.js';
+import { initHttpRequestWaf } from '../src/measurement/schema/http-request-waf.js';
 import { extendSinonClock } from './utils/clock.js';
 import { resetDbs } from './utils/db.js';
 
@@ -62,6 +63,8 @@ before(async () => {
 	await populateNockCitiesList();
 	await populateLegalNames();
 	await populateAsnData();
+	// In production the cluster primary starts the WAF.
+	await initHttpRequestWaf();
 
 	// Import should be dynamic so sinon can fake time before modules like "@isaacs/ttlcache" are initiating their timers.
 	const { getTestServer } = await import('./utils/server.js');

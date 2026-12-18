@@ -20,6 +20,7 @@ import { registerCreateMeasurementRoute } from '../../measurement/route/create-m
 import { registerSendCodeRoute } from '../../adoption/route/adoption-code.js';
 import { registerHealthRoute } from '../../health/route/get.js';
 import { registerApiCatalogRoute } from './api-catalog.js';
+import { registerSecurityRoutes } from './security.js';
 import { registerSpecRoute } from './spec.js';
 import { errorHandler } from './error-handler.js';
 import { compressed } from './middleware/compressed.js';
@@ -68,6 +69,7 @@ export const getHttpServer = (ioContext: IoContext) => {
 	});
 
 	registerApiCatalogRoute(rootRouter, { apiHost, docsHost });
+	registerSecurityRoutes(rootRouter);
 
 	const apiRouter = new Router<CustomState, CustomContext>({ strict: true, sensitive: true });
 

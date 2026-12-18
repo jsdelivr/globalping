@@ -560,7 +560,7 @@ describe('rate limiter', () => {
 			const { body: { id } } = await requestAgent.post('/v1/measurements').send({
 				type: 'ping',
 				target: 'jsdelivr.com',
-				limit: 2,
+				limit: 1,
 			}).expect(202) as Response;
 
 			await anonymousPostRateLimiter.set(clientId, 240, 0); // 10 remaining
@@ -572,8 +572,8 @@ describe('rate limiter', () => {
 				limit: 50,
 			}).expect(202) as Response;
 
-			expect(response.headers['x-ratelimit-consumed']).to.equal('2');
-			expect(response.headers['x-request-cost']).to.equal('2');
+			expect(response.headers['x-ratelimit-consumed']).to.equal('1');
+			expect(response.headers['x-request-cost']).to.equal('1');
 		});
 
 		it('should pass if the remaining points cover the potential cost (anonymous)', async () => {

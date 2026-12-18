@@ -11,6 +11,10 @@ describe('IPC', () => {
 			expect(getHandler('credits', 'getRemainingCredits')).to.be.a('function');
 		});
 
+		it('should resolve the waf check handler', () => {
+			expect(getHandler('waf', 'check')).to.be.a('function');
+		});
+
 		it('should throw for an unknown method', () => {
 			expect(() => getHandler('credits', 'somethingElse')).to.throw('Unknown method "somethingElse" for target "credits".');
 		});

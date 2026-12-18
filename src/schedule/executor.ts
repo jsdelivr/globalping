@@ -1,3 +1,4 @@
+import { isIPv6 } from 'node:net';
 import config from 'config';
 import _ from 'lodash';
 import { PROBES_NAMESPACE } from '../lib/ws/server.js';
@@ -123,12 +124,14 @@ export class StreamScheduleExecutor {
 		}
 
 		const chunkSize = config.get<number>('measurement.limits.authenticatedTestsPerMeasurement');
-		const probesChunks = _.chunk(localProbes, chunkSize);
 
 		for (const configuration of schedule.configurations) {
 			if (!configuration.enabled) {
 				continue;
 			}
+
+			const localProbesFilteredByIpVersion = this.locationFilter.filterByIpVersion(localProbes, this.getMeasurementIpVersion(configuration));
+			const probesChunks = _.chunk(localProbesFilteredByIpVersion, chunkSize);
 
 			const timeout = getMeasurementTimeout(configuration.measurement_type, configuration.measurement_options);
 			const requestBase = {
@@ -159,8 +162,21 @@ export class StreamScheduleExecutor {
 		}
 	}
 
+	private getMeasurementIpVersion (configuration: Schedule['configurations'][number]): 4 | 6 {
+		const options = configuration.measurement_options;
+
+		if (options.ipVersion) {
+			return options.ipVersion;
+		}
+
+		// Same default as the probe: DNS takes the family of an IP resolver, other types of an IP target.
+		const resolver = 'resolver' in options ? options.resolver : undefined;
+		const host = configuration.measurement_type === 'dns' ? resolver : configuration.measurement_target;
+		return host && isIPv6(host) ? 6 : 4;
+	}
+
 	private getFilteredLocalProbes (schedule: Schedule) {
-		const localProbes = this.syncedProbeList.getLocalProbes().filter(probe => probe.status === 'ready');
+		const localProbes = this.syncedProbeList.getLocalProbes().filter(probe => probe.status === 'ready' && !probe.settings.meteredConnection);
 
 		if (schedule.locations.length === 0) {
 			return localProbes;

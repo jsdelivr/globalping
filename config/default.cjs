@@ -156,6 +156,13 @@ module.exports = {
 			authenticatedTestsPerLocation: 500,
 			authenticatedTestsPerMeasurement: 500,
 		},
+		// Blocks HTTP requests matching selected OWASP CRS rules. Fails open on errors and timeouts.
+		httpRequestWaf: {
+			enabled: true,
+			timeout: 200, // ms
+			poolSize: 2, // worker threads in the cluster primary, shared by all API processes
+			maxPendingChecks: 64, // for the whole host, and for each API process's checks sent to it; above this, requests aren't checked
+		},
 		globalDistribution: {
 			AF: 5,
 			AS: 15,
