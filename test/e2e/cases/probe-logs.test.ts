@@ -14,7 +14,6 @@ import { AuthenticateOptions } from '../../../src/lib/http/middleware/authentica
 import { JWTPayload, SignJWT } from 'jose';
 import { docker } from '../docker.js';
 import _ from 'lodash';
-import { beforeTests } from '../before-tests.js';
 import { getAccountId } from '../utils.js';
 
 const sessionConfig = config.get<AuthenticateOptions['session']>('server.session');
@@ -29,7 +28,9 @@ describe('probe logs', () => {
 		return new SignJWT(options).setProtectedHeader({ alg: 'HS256' }).setIssuedAt().setExpirationTime('1h').sign(sessionKey);
 	};
 
-	beforeTests(async () => {
+	before(async function () {
+		this.timeout(80000);
+
 		sessionKey = Buffer.from(sessionConfig.cookieSecret);
 		await dashboardClient('directus_users').delete();
 		await dashboardClient('gp_probes').delete();
@@ -77,7 +78,7 @@ describe('probe logs', () => {
 		});
 
 		await waitProbeInCity('San Luis');
-	}, { timeout: 80000 });
+	});
 
 	after(async function () {
 		this.timeout(80000);

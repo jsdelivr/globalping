@@ -24,6 +24,9 @@ describe('AdoptedProbes', () => {
 		nodeVersion: 'v18.17.0',
 		hardwareDevice: null,
 		hardwareDeviceFirmware: null,
+		imageNodeVersion: 'v22.23.5',
+		debianVersion: '12.15',
+		arch: 'x64',
 		country: 'IE',
 		countryName: 'Ireland',
 		state: null,
@@ -98,6 +101,9 @@ describe('AdoptedProbes', () => {
 			totalMemory: 0,
 			totalDiskSize: 0,
 			availableDiskSpace: 0,
+			imageNodeVersion: 'v22.23.5',
+			debianVersion: '12.15',
+			arch: 'x64',
 		},
 		adoptionToken: null,
 		settings: { meteredConnection: false },
@@ -512,6 +518,7 @@ describe('AdoptedProbes', () => {
 		getProbesWithAdminData.returns([
 			{
 				ipAddress: '1.1.1.1',
+				hostInfo: { ...defaultConnectedProbe.hostInfo, imageNodeVersion: 'v26.14.0', debianVersion: '13.1', arch: 'arm64' },
 				altIpAddresses: [] as string[],
 				uuid: '1-1-1-1-1',
 				status: 'initializing',
@@ -554,6 +561,9 @@ describe('AdoptedProbes', () => {
 			nodeVersion: 'v18.17.1',
 			hardwareDevice: 'v1',
 			hardwareDeviceFirmware: 'v2.2',
+			imageNodeVersion: 'v26.14.0',
+			debianVersion: '13.1',
+			arch: 'arm64',
 			systemTags: '["eyeball-network"]',
 			asn: 20473,
 			network: 'The Constant Company',
@@ -616,6 +626,7 @@ describe('AdoptedProbes', () => {
 		getProbesWithAdminData.returns([
 			{
 				ipAddress: '1.1.1.1',
+				hostInfo: defaultConnectedProbe.hostInfo,
 				altIpAddresses: [] as string[],
 				uuid: '1-1-1-1-1',
 				status: 'initializing',
@@ -644,6 +655,7 @@ describe('AdoptedProbes', () => {
 			},
 			{
 				ipAddress: '9.9.9.9',
+				hostInfo: defaultConnectedProbe.hostInfo,
 				altIpAddresses: [] as string[],
 				uuid: '9-9-9-9-9',
 				status: 'initializing',
@@ -740,6 +752,7 @@ describe('AdoptedProbes', () => {
 		getProbesWithAdminData.returns([
 			{
 				ipAddress: '1.1.1.1',
+				hostInfo: defaultConnectedProbe.hostInfo,
 				altIpAddresses: [] as string[],
 				uuid: '1-1-1-1-1',
 				status: 'initializing',
@@ -768,6 +781,7 @@ describe('AdoptedProbes', () => {
 			},
 			{
 				ipAddress: '9.9.9.9',
+				hostInfo: defaultConnectedProbe.hostInfo,
 				altIpAddresses: [] as string[],
 				uuid: '9-9-9-9-9',
 				status: 'initializing',
@@ -871,6 +885,7 @@ describe('AdoptedProbes', () => {
 
 		getProbesWithAdminData.returns([{
 			ipAddress: '1.1.1.1',
+			hostInfo: defaultConnectedProbe.hostInfo,
 			altIpAddresses: [] as string[],
 			uuid: '1-1-1-1-1',
 			status: 'initializing',
@@ -920,6 +935,7 @@ describe('AdoptedProbes', () => {
 		getProbesWithAdminData.returns([
 			{
 				ipAddress: '1.1.1.1',
+				hostInfo: defaultConnectedProbe.hostInfo,
 				altIpAddresses: [] as string[],
 				uuid: '1-1-1-1-1',
 				status: 'initializing',
@@ -1227,6 +1243,9 @@ describe('AdoptedProbes', () => {
 			nodeVersion: 'v18.17.0',
 			hardwareDevice: null,
 			hardwareDeviceFirmware: null,
+			imageNodeVersion: 'v22.23.5',
+			debianVersion: '12.15',
+			arch: 'x64',
 			systemTags: '["datacenter-network"]',
 			asn: 16509,
 			network: 'Amazon.com',

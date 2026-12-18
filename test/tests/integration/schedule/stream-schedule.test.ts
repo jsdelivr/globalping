@@ -1,10 +1,12 @@
 import { expect } from 'chai';
 import * as sinon from 'sinon';
 import nock from 'nock';
+import _ from 'lodash';
 import nockGeoIpProviders from '../../../utils/nock-geo-ip.js';
 import { dashboardClient } from '../../../../src/lib/sql/client.js';
 import { getStreamScheduleLoader } from '../../../../src/schedule/loader.js';
 import { addFakeProbe, deleteFakeProbes, waitForProbesUpdate, getTestServer } from '../../../utils/server.js';
+import { waitFor } from '../../../utils/wait.js';
 
 type ScheduleConfig = {
 	id: string;
@@ -138,7 +140,7 @@ describe('Stream schedule execution', () => {
 
 		await clock.tickAsyncStepped(5000);
 
-		expect(requestHandlerStub.callCount).to.be.greaterThan(0);
+		await waitFor(() => requestHandlerStub.callCount > 0);
 
 		expect(requestHandlerStub.firstCall.args[0]).to.deep.include({
 			testId: '0',
@@ -286,6 +288,8 @@ describe('Stream schedule execution', () => {
 
 		await clock.tickAsyncStepped(5000);
 
+		await waitFor(() => new Set(requestHandlerStub.getCalls().map((c: sinon.SinonSpyCall) => c.args[0].measurement.type)).size > 1);
+
 		const pingCalls = requestHandlerStub.getCalls().filter((c: sinon.SinonSpyCall) => c.args[0].measurement.type === 'ping');
 		const tracerouteCalls = requestHandlerStub.getCalls().filter((c: sinon.SinonSpyCall) => c.args[0].measurement.type === 'traceroute');
 
@@ -363,7 +367,7 @@ describe('Stream schedule execution', () => {
 
 		await clock.tickAsyncStepped(5000);
 
-		expect(requestHandlerStub.callCount).to.be.greaterThan(0);
+		await waitFor(() => requestHandlerStub.callCount > 0);
 
 		const allTypes = requestHandlerStub.getCalls().map((c: sinon.SinonSpyCall) => c.args[0].measurement.type as string);
 		expect(allTypes).to.include('ping');
@@ -395,8 +399,8 @@ describe('Stream schedule execution', () => {
 
 		await clock.tickAsyncStepped(5000);
 
-		expect(requestHandlerStub1.callCount).to.be.greaterThan(0);
-		expect(requestHandlerStub2.callCount).to.be.greaterThan(0);
+		await waitFor(() => requestHandlerStub1.callCount > 0);
+		await waitFor(() => requestHandlerStub2.callCount > 0);
 	});
 
 	it('skips probes that are not in the ready status', async () => {
@@ -424,8 +428,103 @@ describe('Stream schedule execution', () => {
 
 		await clock.tickAsyncStepped(5000);
 
+		await waitFor(() => requestHandlerStub1.callCount > 0);
+		expect(requestHandlerStub2.callCount).to.equal(0);
+	});
+
+	it('skips probes on a metered connection', async () => {
+		const requestHandlerStub1 = sandbox.stub();
+		const requestHandlerStub2 = sandbox.stub();
+
+		const probe1 = await addFakeProbe({
+			'probe:measurement:request': requestHandlerStub1,
+		});
+
+		probe1.emit('probe:status:update', 'ready');
+		probe1.emit('probe:isIPv4Supported:update', true);
+
+		nockGeoIpProviders();
+
+		const probe2 = await addFakeProbe({
+			'probe:measurement:request': requestHandlerStub2,
+		});
+
+		probe2.emit('probe:status:update', 'ready');
+		probe2.emit('probe:isIPv4Supported:update', true);
+		probe2.emit('probe:settings:update', { meteredConnection: true });
+		await waitForProbesUpdate();
+
+		await insertSchedule(buildSchedule());
+
+		await clock.tickAsyncStepped(5000);
+
 		expect(requestHandlerStub1.callCount).to.be.greaterThan(0);
 		expect(requestHandlerStub2.callCount).to.equal(0);
+	});
+
+	describe('IP version', () => {
+		const addIpv4AndIpv6Probes = async () => {
+			const ipv4Handler = sandbox.stub();
+			const ipv6Handler = sandbox.stub();
+
+			const ipv4Probe = await addFakeProbe({ 'probe:measurement:request': ipv4Handler });
+			ipv4Probe.emit('probe:status:update', 'ready');
+			ipv4Probe.emit('probe:isIPv4Supported:update', true);
+
+			nockGeoIpProviders();
+
+			const ipv6Probe = await addFakeProbe({ 'probe:measurement:request': ipv6Handler });
+			ipv6Probe.emit('probe:status:update', 'ready');
+			ipv6Probe.emit('probe:isIPv6Supported:update', true);
+			await waitForProbesUpdate();
+
+			const targets = (handler: sinon.SinonStub) => _.uniq(handler.getCalls().map(call => call.args[0].measurement.target as string)).sort();
+
+			return { ipv4Targets: () => targets(ipv4Handler), ipv6Targets: () => targets(ipv6Handler) };
+		};
+
+		const buildConfig = (id: string, type: ScheduleConfig['measurement_type'], target: string, options: Record<string, unknown>): ScheduleConfig => ({
+			id,
+			name: id,
+			measurement_type: type,
+			measurement_target: target,
+			measurement_options: options,
+			enabled: 1,
+		});
+
+		it('emits each configuration only to probes supporting its explicit IP version', async () => {
+			const { ipv4Targets, ipv6Targets } = await addIpv4AndIpv6Probes();
+
+			await insertSchedule(buildSchedule({
+				configurations: [
+					buildConfig('config-1', 'ping', 'example.com', { packets: 1, protocol: 'ICMP', port: 80, ipVersion: 4 }),
+					buildConfig('config-2', 'ping', 'example.org', { packets: 1, protocol: 'ICMP', port: 80, ipVersion: 6 }),
+				],
+			}));
+
+			await clock.tickAsyncStepped(5000);
+
+			expect(ipv4Targets()).to.deep.equal([ 'example.com' ]);
+			expect(ipv6Targets()).to.deep.equal([ 'example.org' ]);
+		});
+
+		it('derives the IP version from an IP literal target or DNS resolver and defaults to IPv4', async () => {
+			const { ipv4Targets, ipv6Targets } = await addIpv4AndIpv6Probes();
+
+			await insertSchedule(buildSchedule({
+				configurations: [
+					buildConfig('config-1', 'ping', 'example.com', { packets: 1, protocol: 'ICMP', port: 80 }),
+					buildConfig('config-2', 'ping', '2001:4860:4860::8888', { packets: 1, protocol: 'ICMP', port: 80 }),
+					buildConfig('config-3', 'dns', 'example.org', { query: { type: 'A' }, resolver: '2001:4860:4860::8844', protocol: 'UDP', port: 53, trace: false }),
+					buildConfig('config-4', 'dns', 'example.net', { query: { type: 'A' }, resolver: '8.8.8.8', protocol: 'UDP', port: 53, trace: false }),
+				],
+			}));
+
+			await clock.tickAsyncStepped(5000);
+
+			expect(ipv4Targets()).to.deep.equal([ 'example.com', 'example.net' ]);
+			expect(ipv6Targets()).to.deep.equal([ '2001:4860:4860::8888', 'example.org' ]);
+		});
 	});
 
 	it('stops emitting measurements after schedule is disabled', async () => {
@@ -443,7 +542,7 @@ describe('Stream schedule execution', () => {
 
 		await clock.tickAsyncStepped(5000);
 
-		expect(requestHandlerStub.callCount).to.be.greaterThan(0);
+		await waitFor(() => requestHandlerStub.callCount > 0);
 
 		await dashboardClient('gp_schedule').where({ id: 'schedule-1' }).update({ enabled: 0, date_updated: new Date() });
 		await getStreamScheduleLoader().sync();
@@ -474,7 +573,7 @@ describe('Stream schedule execution', () => {
 
 		await clock.tickAsyncStepped(5000);
 
-		expect(requestHandlerStub.callCount).to.be.greaterThan(0);
+		await waitFor(() => requestHandlerStub.callCount > 0);
 	});
 
 	it('updates timer when schedule interval changes', async () => {
@@ -492,8 +591,7 @@ describe('Stream schedule execution', () => {
 
 		await clock.tickAsyncStepped(5000);
 
-		const initialCalls = requestHandlerStub.callCount;
-		expect(initialCalls).to.be.greaterThan(0);
+		await waitFor(() => requestHandlerStub.callCount > 0);
 
 		await dashboardClient('gp_schedule')
 			.where({ id: 'schedule-1' })
@@ -503,8 +601,9 @@ describe('Stream schedule execution', () => {
 
 		requestHandlerStub.resetHistory();
 
-		await clock.tickAsyncStepped(5000);
+		await clock.tickAsyncStepped(30000);
 
-		expect(requestHandlerStub.callCount).to.be.lessThanOrEqual(2);
+		// A 1 s timer gives 30 requests, a 3 s timer gives 10.
+		expect(requestHandlerStub.callCount).to.be.lessThan(20);
 	});
 });

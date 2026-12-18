@@ -36,6 +36,9 @@ export type HostInfo = {
 	totalMemory: number;
 	totalDiskSize: number;
 	availableDiskSpace: number;
+	imageNodeVersion: string | null;
+	debianVersion: string | null;
+	arch: string | null;
 };
 
 export type Tag = {
@@ -101,6 +104,9 @@ export type OfflineProbe = Modify<SocketProbe, {
 		totalMemory: null;
 		totalDiskSize: null;
 		availableDiskSpace: null;
+		imageNodeVersion: null;
+		debianVersion: null;
+		arch: null;
 	};
 	index: [];
 	tags: {
