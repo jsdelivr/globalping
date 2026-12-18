@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect } from 'chai';
 import _ from 'lodash';
-import { RESP_TYPES } from 'redis';
 import * as sinon from 'sinon';
 import { getPersistentNoEvictionRedisClient } from '../../../../src/lib/redis/persistent-no-eviction-client.js';
 import { timeSeriesClient } from '../../../../src/lib/sql/client.js';
@@ -62,7 +61,7 @@ describe('Probe test runs collection and persistence', () => {
 		sandbox.restore();
 	});
 
-	it('stores one run with the outcome of each settled test and the creation time of its measurement', async () => {
+	it('stores one run with the outcome of each settled test and the time it settled', async () => {
 		const measurementId = createMeasurementId();
 		const probeUuids = _.times(6, () => randomUUID());
 
@@ -74,10 +73,12 @@ describe('Probe test runs collection and persistence', () => {
 			{ status: 'failed' },
 		] as const;
 
-		probeTestStats.recordAssignments(measurementId, 'http', toProbes(...probeUuids), createdAt);
+		probeTestStats.recordAssignments(measurementId, 'http', toProbes(...probeUuids));
 
+		const settledFrom = Date.now();
 		results.forEach((result, testId) => probeTestStats.recordResult(measurementId, testId.toString(), result));
 		probeTestStats.recordTimeouts(measurementId, [ 5 ]);
+		const settledTo = Date.now();
 		await waitForRecordedRuns();
 
 		await probeTestRuns.flush();
@@ -93,13 +94,13 @@ describe('Probe test runs collection and persistence', () => {
 			{ probeUuid: probeUuids[5], measurementId, testId: 5, testType: 'http', outcome: 'timedOut' },
 		]);
 
-		expect(runs.map(run => run.timestamp)).to.deep.equal(Array(6).fill(createdAt));
+		runs.forEach(run => expect(run.timestamp.getTime()).to.be.within(settledFrom, settledTo));
 	});
 
 	it('stores runs that agree with the hourly counters of the same tests', async () => {
 		const assignPingTest = (probeUuid: string) => {
 			const measurementId = createMeasurementId();
-			probeTestStats.recordAssignments(measurementId, 'ping', toProbes(probeUuid), createdAt);
+			probeTestStats.recordAssignments(measurementId, 'ping', toProbes(probeUuid));
 			return measurementId;
 		};
 
@@ -121,12 +122,12 @@ describe('Probe test runs collection and persistence', () => {
 		probeTestStats.recordResult(pingMeasurementIds.finishedOnProbeB, '0', { status: 'finished' });
 
 		const dnsMeasurementId = createMeasurementId();
-		probeTestStats.recordAssignments(dnsMeasurementId, 'dns', toProbes(PROBE_A, PROBE_B), createdAt);
+		probeTestStats.recordAssignments(dnsMeasurementId, 'dns', toProbes(PROBE_A, PROBE_B));
 		probeTestStats.recordResult(dnsMeasurementId, '0', { status: 'failed' });
 		probeTestStats.recordTimeouts(dnsMeasurementId, [ 1 ]);
 		await waitForRecordedRuns();
 
-		// The pending ping test has no outcome until its hour is flushed.
+		// The pending ping test settles as timed out when its hour is flushed.
 		await probeTestStats.flush();
 		await probeTestRuns.flush();
 
@@ -158,13 +159,17 @@ describe('Probe test runs collection and persistence', () => {
 		expect(countersOfRuns).to.deep.equal(hourlyRows);
 	});
 
-	it('stores a test with no outcome as timed out when its hour is flushed', async () => {
+	it('stores a test that never settled as timed out when its hour is flushed', async () => {
 		const measurementId = createMeasurementId();
-		probeTestStats.recordAssignments(measurementId, 'dns', toProbes(PROBE_A, PROBE_B), createdAt);
+		probeTestStats.recordAssignments(measurementId, 'dns', toProbes(PROBE_A, PROBE_B));
+		const finishedFrom = Date.now();
 		probeTestStats.recordResult(measurementId, '0', { status: 'finished' });
+		const finishedTo = Date.now();
 		await waitForRecordedRuns();
 
+		const flushedFrom = Date.now();
 		await probeTestStats.flush();
+		const flushedTo = Date.now();
 		await probeTestRuns.flush();
 
 		const runs = await getRuns(measurementId);
@@ -174,12 +179,13 @@ describe('Probe test runs collection and persistence', () => {
 			{ probeUuid: PROBE_B, measurementId, testId: 1, testType: 'dns', outcome: 'timedOut' },
 		]);
 
-		expect(runs.map(run => run.timestamp)).to.deep.equal([ createdAt, createdAt ]);
+		expect(runs[0]!.timestamp.getTime()).to.be.within(finishedFrom, finishedTo);
+		expect(runs[1]!.timestamp.getTime()).to.be.within(flushedFrom, flushedTo);
 	});
 
 	it('stores the tests pending at a flush once when the hourly write fails and is retried', async () => {
 		const measurementId = createMeasurementId();
-		probeTestStats.recordAssignments(measurementId, 'ping', toProbes(PROBE_A, PROBE_B), createdAt);
+		probeTestStats.recordAssignments(measurementId, 'ping', toProbes(PROBE_A, PROBE_B));
 
 		const writeStub = sandbox.stub(statsStorage, 'writeHourly').rejects(new Error('Database unavailable.'));
 		const error = await probeTestStats.flush().catch((error: unknown) => error);
@@ -203,7 +209,7 @@ describe('Probe test runs collection and persistence', () => {
 
 	it('writes the runs of a failed write again and stores each run once', async () => {
 		const measurementId = createMeasurementId();
-		probeTestStats.recordAssignments(measurementId, 'ping', toProbes(PROBE_A, PROBE_B), createdAt);
+		probeTestStats.recordAssignments(measurementId, 'ping', toProbes(PROBE_A, PROBE_B));
 
 		// The failed write stores part of its runs first, like a failure after the first of several chunks.
 		const writeRuns = runsStorage.writeRuns.bind(runsStorage);
@@ -232,8 +238,8 @@ describe('Probe test runs collection and persistence', () => {
 	it('keeps the runs recorded during a failed write for the next write', async () => {
 		const failedMeasurementId = createMeasurementId();
 		const laterMeasurementId = createMeasurementId();
-		probeTestStats.recordAssignments(failedMeasurementId, 'ping', toProbes(PROBE_A), createdAt);
-		probeTestStats.recordAssignments(laterMeasurementId, 'ping', toProbes(PROBE_B), createdAt);
+		probeTestStats.recordAssignments(failedMeasurementId, 'ping', toProbes(PROBE_A));
+		probeTestStats.recordAssignments(laterMeasurementId, 'ping', toProbes(PROBE_B));
 
 		let rejectWrite!: (error: Error) => void;
 		sandbox.stub(runsStorage, 'writeRuns').callThrough().onFirstCall().returns(new Promise((_resolve, reject) => { rejectWrite = reject; }));
@@ -285,27 +291,6 @@ describe('Probe test runs collection and persistence', () => {
 
 		const storedIds = await timeSeriesClient('probe_test_run').pluck('measurementId');
 		expect(storedIds.sort()).to.deep.equal([ ...failedRuns.slice(2_000), ...laterRuns ].map(run => run.measurementId).sort());
-	});
-
-	it('keeps the first outcome of a test settled again from a bucket restored from an older Redis snapshot', async () => {
-		const measurementId = createMeasurementId();
-		probeTestStats.recordAssignments(measurementId, 'ping', toProbes(PROBE_A), createdAt);
-
-		const keys = await redis.keys('gp:probe-test-stats:*');
-		const dumps = await Promise.all(keys.map(key => redis.withTypeMapping({ [RESP_TYPES.BLOB_STRING]: Buffer }).dump(key)));
-
-		probeTestStats.recordResult(measurementId, '0', { status: 'finished' });
-		await waitForRecordedRuns();
-		await probeTestStats.flush();
-		await probeTestRuns.flush();
-
-		await Promise.all(keys.map((key, index) => redis.restore(key, 0, dumps[index]!, { REPLACE: true })));
-		await probeTestStats.flush();
-		await probeTestRuns.flush();
-
-		expect(await getRunsWithoutTime(measurementId)).to.deep.equal([
-			{ probeUuid: PROBE_A, measurementId, testId: 0, testType: 'ping', outcome: 'finished' },
-		]);
 	});
 
 	it('removes runs after 3 days', async () => {

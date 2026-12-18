@@ -36,7 +36,7 @@ describe('Probe test runs of measurements', function () {
 	let syncSchedules: () => Promise<void>;
 	let hour: number;
 
-	// Measurements are created in a closed hour, so flushing the hourly stats settles their tests that have no outcome.
+	// Measurements are created in a closed hour, so flushing the hourly stats times out their tests that did not settle.
 	const generateMeasurementId = (_createdAt: Date, userType?: Parameters<typeof id.generateMeasurementId>[1]) => id.generateMeasurementId(new Date(hour), userType);
 
 	// Runs are recorded by the reply handlers of the fire-and-forget settle commands, which precede the handlers attached here.
@@ -61,8 +61,6 @@ describe('Probe test runs of measurements', function () {
 		.select('probeUuid', 'measurementId', 'testId', 'testType', 'outcome')
 		.whereIn('measurementId', measurementIds);
 
-	const getRunTimes = async (measurementIds: string[]) => (await timeSeriesClient('probe_test_run').select('measurementId', 'timestamp').whereIn('measurementId', measurementIds))
-		.map(run => ({ measurementId: run.measurementId, timestamp: run.timestamp.toISOString() }));
 
 	const deleteSchedule = async () => {
 		await dashboardClient('gp_schedule').where({ id: 'runs-schedule' }).delete();
@@ -118,7 +116,7 @@ describe('Probe test runs of measurements', function () {
 		td.reset();
 	});
 
-	it('stores the outcome and the measurement creation time of each test assigned to the probe', async () => {
+	it('stores the outcome and the settle time of each test assigned to the probe', async () => {
 		requestHandlerStub.callsFake(({ measurementId, testId, measurement }) => {
 			if (measurement.target === 'finished.example') {
 				probe.emit('probe:measurement:result', { measurementId, testId, result: { status: 'finished', ...PING_RESULT } });
@@ -127,6 +125,7 @@ describe('Probe test runs of measurements', function () {
 			}
 		});
 
+		const startedAt = Date.now();
 		const finishedId = await createMeasurement({ target: 'finished.example' });
 		const failedId = await createMeasurement({ target: 'failed.example' });
 		const timedOutId = await createMeasurement({ target: 'timeout.example' });
@@ -134,6 +133,7 @@ describe('Probe test runs of measurements', function () {
 
 		// The timeout is applied here instead of waiting for it, so this server records it and not the cleanup of a server left by another test file.
 		await store.markFinishedByTimeout([ timedOutId ]);
+		const settledAt = Date.now();
 		await waitForRecordedRuns();
 		await probeTestRuns.flush();
 
@@ -143,8 +143,8 @@ describe('Probe test runs of measurements', function () {
 			{ probeUuid: PROBE_UUID, measurementId: timedOutId, testId: 0, testType: 'ping', outcome: 'timedOut' },
 		]);
 
-		const measurements = await Promise.all([ finishedId, failedId, timedOutId ].map(measurementId => requestAgent.get(`/v1/measurements/${measurementId}`).send().expect(200)));
-		expect(await getRunTimes([ finishedId, failedId, timedOutId ])).to.have.deep.members(measurements.map(({ body }) => ({ measurementId: body.id, timestamp: body.createdAt })));
+		const runTimes = await timeSeriesClient('probe_test_run').pluck('timestamp').whereIn('measurementId', [ finishedId, failedId, timedOutId ]);
+		runTimes.forEach((timestamp: Date) => expect(timestamp.getTime()).to.be.within(startedAt, settledAt));
 	});
 
 	it('stores the outcome of each probe of a measurement under its own test', async () => {
@@ -231,7 +231,7 @@ describe('Probe test runs of measurements', function () {
 		const response = await requestAgent.get(`/v1/measurements/${reusedId}`).send().expect(200);
 		expect(response.body.results[0].result.status).to.equal('offline');
 
-		// An assigned test without an outcome would become a timed out run here.
+		// An assigned test that never settled would become a timed out run here.
 		await waitForRecordedRuns();
 		await probeTestStats.flush();
 		await probeTestRuns.flush();

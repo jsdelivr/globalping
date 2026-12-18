@@ -3,7 +3,7 @@ import _ from 'lodash';
 import { scopedLogger } from '../lib/logger.js';
 import { metricsAgent } from '../lib/metrics.js';
 import { getPersistentNoEvictionRedisClient, type RedisClient } from '../lib/redis/persistent-no-eviction-client.js';
-import type { SettledProbeTest } from '../lib/redis/scripts.js';
+import type { ProbeTest } from '../lib/redis/scripts.js';
 import { parseMeasurementId } from '../measurement/id.js';
 import type { FailureSource, RequestType, TestResult } from '../measurement/types.js';
 import type { ServerProbe } from './types.js';
@@ -18,7 +18,6 @@ const MAX_MEASUREMENT_DURATION = (config.get<number>('measurement.timeout') + 5)
 const SETTLE_DELAY = 60 * 1000;
 const MAX_FLUSH_INTERVAL = 60 * 1000;
 const FLUSH_LEASE_TIME = 3 * 60 * 1000;
-const CREATED_TTL = 2 * HOUR;
 const ERROR_LOG_INTERVAL = 60 * 1000;
 
 const KEY_PREFIX = 'gp:probe-test-stats:{probe-test-stats}';
@@ -36,7 +35,7 @@ const getProbeTestOutcome = (result: Pick<TestResult, 'status' | 'failureSource'
 
 const getBucketKeys = (hour: number) => {
 	const prefix = `${KEY_PREFIX}:${hour}`;
-	return { pending: `${prefix}:pending`, counters: `${prefix}:counters`, created: `${prefix}:created`, lease: `${prefix}:lease` };
+	return { pending: `${prefix}:pending`, counters: `${prefix}:counters`, lease: `${prefix}:lease` };
 };
 
 const getBucketHour = (measurementId: string) => {
@@ -46,16 +45,11 @@ const getBucketHour = (measurementId: string) => {
 
 const getTestKey = (measurementId: string, testId: string | number) => `${measurementId}_${testId}`;
 
-// A run is dated by the creation of its measurement. Tests assigned by an API version that did not store creation times have none and get no run.
-const toRuns = (tests: SettledProbeTest[], outcome: ProbeTestOutcome): ProbeTestRun[] => tests.flatMap(({ testKey, base, createdAt }) => {
-	if (createdAt === null) {
-		return [];
-	}
-
+const toRuns = (tests: ProbeTest[], outcome: ProbeTestOutcome, timestamp: Date): ProbeTestRun[] => tests.map(({ testKey, base }) => {
 	const [ measurementId, testId ] = testKey.split('_') as [ string, string ];
 	const [ probeUuid, testType ] = base.split(':') as [ string, RequestType ];
 
-	return [{ probeUuid, timestamp: new Date(createdAt), measurementId, testId: Number(testId), testType, outcome }];
+	return { probeUuid, timestamp, measurementId, testId: Number(testId), testType, outcome };
 });
 
 export class ProbeTestStats {
@@ -67,25 +61,26 @@ export class ProbeTestStats {
 		private readonly runs: ProbeTestRuns,
 	) {}
 
-	recordAssignments (measurementId: string, type: RequestType, probes: Map<number, ServerProbe>, createdAt: Date): void {
+	recordAssignments (measurementId: string, type: RequestType, probes: Map<number, ServerProbe>): void {
 		if (probes.size === 0) {
 			return;
 		}
 
 		const hour = getBucketHour(measurementId);
-		const { pending, counters, created } = getBucketKeys(hour);
+		const { pending, counters } = getBucketKeys(hour);
 		const tests = Array.from(probes, ([ testId, probe ]) => ({ testKey: getTestKey(measurementId, testId), base: `${probe.uuid}:${type}` }));
 
-		this.redis.recordProbeTestAssignments(pending, counters, created, BUCKETS_KEY, hour, CREATED_TTL, measurementId, createdAt.getTime(), tests)
+		this.redis.recordProbeTestAssignments(pending, counters, BUCKETS_KEY, hour, tests)
 			.catch(error => this.onError('assignment', error));
 	}
 
 	recordResult (measurementId: string, testId: string, result: Pick<TestResult, 'status' | 'failureSource'>): void {
-		const { pending, counters, created } = getBucketKeys(getBucketHour(measurementId));
+		const finishedAt = new Date();
+		const { pending, counters } = getBucketKeys(getBucketHour(measurementId));
 		const outcome = getProbeTestOutcome(result);
 
-		this.redis.settleProbeTests(pending, counters, created, outcome, [ getTestKey(measurementId, testId) ])
-			.then(settled => this.runs.record(toRuns(settled, outcome)))
+		this.redis.settleProbeTests(pending, counters, outcome, [ getTestKey(measurementId, testId) ])
+			.then(settled => this.runs.record(toRuns(settled, outcome, finishedAt)))
 			.catch(error => this.onError('result', error));
 	}
 
@@ -94,10 +89,11 @@ export class ProbeTestStats {
 			return;
 		}
 
-		const { pending, counters, created } = getBucketKeys(getBucketHour(measurementId));
+		const finishedAt = new Date();
+		const { pending, counters } = getBucketKeys(getBucketHour(measurementId));
 
-		this.redis.settleProbeTests(pending, counters, created, 'timedOut', testIds.map(testId => getTestKey(measurementId, testId)))
-			.then(settled => this.runs.record(toRuns(settled, 'timedOut')))
+		this.redis.settleProbeTests(pending, counters, 'timedOut', testIds.map(testId => getTestKey(measurementId, testId)))
+			.then(settled => this.runs.record(toRuns(settled, 'timedOut', finishedAt)))
 			.catch(error => this.onError('timeout', error));
 	}
 
@@ -134,18 +130,18 @@ export class ProbeTestStats {
 	}
 
 	private async flushBucket (hour: number): Promise<void> {
-		const { pending, counters, created, lease } = getBucketKeys(hour);
+		const { pending, counters, lease } = getBucketKeys(hour);
 		const now = Date.now();
-		const claim = await this.redis.claimProbeTestStats(pending, counters, created, lease, now, now + FLUSH_LEASE_TIME);
+		const claim = await this.redis.claimProbeTestStats(pending, counters, lease, now, now + FLUSH_LEASE_TIME);
 
 		if (!claim) {
 			return;
 		}
 
 		// Record the runs before writing the counts: the claim has already deleted the pending tests, so a retry after a failed write would not return them again.
-		this.runs.record(toRuns(claim.pending, 'timedOut'));
+		this.runs.record(toRuns(claim.pending, 'timedOut', new Date(now)));
 		await this.storage.writeHourly(this.toRows(hour, claim.counters));
-		await this.redis.multi().unlink([ pending, counters, created, lease ]).zRem(BUCKETS_KEY, hour.toString()).exec();
+		await this.redis.multi().unlink([ pending, counters, lease ]).zRem(BUCKETS_KEY, hour.toString()).exec();
 	}
 
 	private toRows (hour: number, values: Record<string, string>): ProbeTestStatsRow[] {
