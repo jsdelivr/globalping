@@ -160,6 +160,9 @@ export class ProbeRouter {
 			totalMemory: null,
 			totalDiskSize: null,
 			availableDiskSpace: null,
+			imageNodeVersion: null,
+			debianVersion: null,
+			arch: null,
 		},
 		location: {
 			continent: test.probe.continent,

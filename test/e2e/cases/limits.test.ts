@@ -1,12 +1,11 @@
 import got from 'got';
 import { expect } from 'chai';
 import { getPersistentRedisClient } from '../../../src/lib/redis/persistent-client.js';
-import { beforeTests } from '../before-tests.js';
 
 describe('/limits endpoint', () => {
 	const redis =	getPersistentRedisClient();
 
-	beforeTests(async () => {
+	before(async () => {
 		const keys = await redis.keys('rate:post:anon:*');
 		await redis.del(keys);
 	});
