@@ -169,7 +169,7 @@ module.exports = {
 			mode: 'off', // off, warn (adds Deprecation, Sunset, and Link headers), or enforce (401)
 			deprecationDate: '2026-12-15T00:00:00Z',
 			sunsetDate: '2027-02-22T00:00:00Z',
-			infoUrl: 'https://globalping.io/blog/http-measurements-authentication/',
+			infoUrl: 'https://blog.globalping.io/http-measurements-authentication/',
 		},
 		globalDistribution: {
 			AF: 5,
