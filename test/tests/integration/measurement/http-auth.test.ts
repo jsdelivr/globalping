@@ -63,7 +63,7 @@ describe('HTTP measurement authentication', () => {
 		expect(response.body).to.deep.equal({
 			error: {
 				type: 'authentication_required',
-				message: `Authentication is required for HTTP measurements with custom ${inputs}.`,
+				message: `Authentication is required for HTTP measurements with custom ${inputs}. Learn more: https://blog.globalping.io/http-auth`,
 			},
 			links: {
 				documentation: 'https://blog.globalping.io/http-auth',
@@ -223,7 +223,7 @@ describe('HTTP measurement authentication', () => {
 				const response = await createMeasurement({ path });
 
 				expect(response.status, path).to.equal(401);
-				expect(response.body.error.message, path).to.equal('Authentication is required for HTTP measurements with custom path.');
+				expect(response.body.error.message, path).to.equal('Authentication is required for HTTP measurements with custom path. Learn more: https://blog.globalping.io/http-auth');
 			}
 		});
 

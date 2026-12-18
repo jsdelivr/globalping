@@ -81,7 +81,7 @@ components:
               value:
                 error:
                   type: authentication_required
-                  message: Authentication is required for HTTP measurements with custom path and query.
+                  message: 'Authentication is required for HTTP measurements with custom path and query. Learn more: https://blog.globalping.io/http-measurements-authentication/'
                 links:
                   documentation: https://blog.globalping.io/http-measurements-authentication/
     '404':

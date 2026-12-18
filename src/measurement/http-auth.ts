@@ -67,7 +67,7 @@ export const checkHttpAuth = (ctx: ExtendedContext, userRequest: UserRequest): v
 
 	if (mode === 'enforce') {
 		ctx.set('WWW-Authenticate', 'Bearer');
-		throw createHttpError(401, `Authentication is required for HTTP measurements with custom ${listFormat.format(inputs)}.`, { type: 'authentication_required', documentation: infoUrl });
+		throw createHttpError(401, `Authentication is required for HTTP measurements with custom ${listFormat.format(inputs)}. Learn more: ${infoUrl}`, { type: 'authentication_required', documentation: infoUrl });
 	}
 
 	if (mode === 'warn') {
