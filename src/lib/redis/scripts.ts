@@ -2,6 +2,10 @@ import _ from 'lodash';
 import { defineScript, type CommandParser } from 'redis';
 import type { HttpProgress, MeasurementResultMessage, TestProgress } from '../../measurement/types.js';
 
+export type ProbeTest = { testKey: string; base: string };
+
+const toProbeTests = (reply: string[]): ProbeTest[] => _.chunk(reply, 2).map(([ testKey, base ]) => ({ testKey: testKey!, base: base! }));
+
 const pushMeasurementKeys = (parser: CommandParser, measurementId: string): void => {
 	parser.pushKey(`gp:m:{${measurementId}}:results`);
 	parser.pushKey(`gp:m:{${measurementId}}:probes_awaiting`);
@@ -359,7 +363,7 @@ const recordProbeTestAssignments = defineScript({
 
 	redis.call('ZADD', keyBuckets, 'NX', hour, hour)
 	`,
-	parseCommand (parser: CommandParser, pendingKey: string, countersKey: string, bucketsKey: string, hour: number, tests: Array<{ testKey: string; base: string }>) {
+	parseCommand (parser: CommandParser, pendingKey: string, countersKey: string, bucketsKey: string, hour: number, tests: ProbeTest[]) {
 		parser.pushKey(pendingKey);
 		parser.pushKey(countersKey);
 		parser.pushKey(bucketsKey);
@@ -376,6 +380,7 @@ const settleProbeTests = defineScript({
 	local keyPending = KEYS[1]
 	local keyCounters = KEYS[2]
 	local outcome = ARGV[1]
+	local settled = {}
 
 	for index = 2, #ARGV do
 		local testKey = ARGV[index]
@@ -388,16 +393,21 @@ const settleProbeTests = defineScript({
 			if outcome == 'timedOut' then
 				redis.call('HINCRBY', keyCounters, base .. ':failedInternal', 1)
 			end
+
+			table.insert(settled, testKey)
+			table.insert(settled, base)
 		end
 	end
+
+	return settled
 	`,
 	parseCommand (parser: CommandParser, pendingKey: string, countersKey: string, outcome: string, testKeys: string[]) {
 		parser.pushKey(pendingKey);
 		parser.pushKey(countersKey);
 		parser.push(outcome, ...testKeys);
 	},
-	transformReply () {
-		return null;
+	transformReply (reply: string[]) {
+		return toProbeTests(reply);
 	},
 });
 
@@ -415,7 +425,10 @@ const claimProbeTestStats = defineScript({
 		return nil
 	end
 
-	for _, base in ipairs(redis.call('HVALS', keyPending)) do
+	local pending = redis.call('HGETALL', keyPending)
+
+	for index = 2, #pending, 2 do
+		local base = pending[index]
 		redis.call('HINCRBY', keyCounters, base .. ':timedOut', 1)
 		redis.call('HINCRBY', keyCounters, base .. ':failedInternal', 1)
 	end
@@ -423,7 +436,7 @@ const claimProbeTestStats = defineScript({
 	redis.call('DEL', keyPending)
 	redis.call('SET', keyLease, leaseUntil)
 
-	return redis.call('HGETALL', keyCounters)
+	return { redis.call('HGETALL', keyCounters), pending }
 	`,
 	parseCommand (parser: CommandParser, pendingKey: string, countersKey: string, leaseKey: string, now: number, leaseUntil: number) {
 		parser.pushKey(pendingKey);
@@ -431,8 +444,15 @@ const claimProbeTestStats = defineScript({
 		parser.pushKey(leaseKey);
 		parser.push(now.toString(), leaseUntil.toString());
 	},
-	transformReply (reply: string[] | null) {
-		return reply ? Object.fromEntries(_.chunk(reply, 2)) as Record<string, string> : null;
+	transformReply (reply: [ string[], string[] ] | null) {
+		if (!reply) {
+			return null;
+		}
+
+		return {
+			counters: Object.fromEntries(_.chunk(reply[0], 2)) as Record<string, string>,
+			pending: toProbeTests(reply[1]),
+		};
 	},
 });
 

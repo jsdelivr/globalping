@@ -52,6 +52,10 @@ export class MetricsAgent {
 		this.incrementCounter('gp.probe_test_stats.error.count.total');
 	}
 
+	recordProbeTestRunsError (): void {
+		this.incrementCounter('gp.probe_test_runs.error.count.total');
+	}
+
 	private incrementCounter (name: string, value: number = 1): void {
 		if (!this.counters[name]) {
 			this.registerCounter(name);

@@ -31,6 +31,7 @@ import { initProbesLocationFilter } from '../probe/probes-location-filter.js';
 import type { SyncedProbeList } from './ws/synced-probe-list.js';
 import type { SocketProbe } from '../probe/types.js';
 import { initAltIpsClient, type AltIpsClient } from './alt-ips-client.js';
+import { getProbeTestRuns } from '../probe/test-runs.js';
 import { getProbeTestStats } from '../probe/test-stats.js';
 
 type WsServerExports = Awaited<ReturnType<typeof initWsServer>>;
@@ -145,6 +146,7 @@ export const createServer = async ({ startBackgroundJobs = true }: CreateServerO
 		auth.scheduleSync();
 		reconnectProbes(fetchRawSockets);
 		getProbeTestStats().scheduleFlush();
+		getProbeTestRuns().scheduleFlush();
 		initMetricsCollector(fetchRawLocalSockets, fetchProbes).run();
 	}
 
