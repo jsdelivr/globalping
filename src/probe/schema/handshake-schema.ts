@@ -6,6 +6,9 @@ import { ProbeError } from '../../lib/probe-error.js';
 export type HandshakeQuery = {
 	version: string;
 	nodeVersion: string;
+	imageNodeVersion: string | null;
+	debianVersion: string | null;
+	arch: string | null;
 	uuid: string;
 	isHardware: boolean;
 	hardwareDevice: string | null;
@@ -29,6 +32,9 @@ const versionRangeCheck = (value: string, helpers: CustomHelpers) => {
 export const handshakeQuerySchema = Joi.object({
 	version: Joi.string().required().custom(versionRangeCheck),
 	nodeVersion: Joi.string().pattern(/^v\d+\.\d+\.\d+$/).required(),
+	imageNodeVersion: Joi.string().pattern(/^v\d+\.\d+\.\d+$/).empty('').default(null).failover(null),
+	debianVersion: Joi.string().pattern(/^\d+(\.\d+)*$/).empty('').default(null).failover(null),
+	arch: Joi.string().pattern(/^[a-z0-9]{1,16}$/).empty('').default(null).failover(null),
 	uuid: Joi.string().guid({ separator: '-', wrapper: false }).lowercase().prefs({ convert: false }).required(),
 	isHardware: Joi.boolean().truthy('1').falsy('0').default(false),
 	hardwareDevice: Joi.string().pattern(/^v\d+$/).empty('').default(null),

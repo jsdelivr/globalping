@@ -22,6 +22,7 @@ export const corsAuthHandler = (): Middleware => {
 		'Link',
 		'Location',
 		'Retry-After',
+		'WWW-Authenticate',
 		'X-RateLimit-Limit',
 		'X-RateLimit-Consumed',
 		'X-RateLimit-Remaining',
@@ -43,7 +44,7 @@ export const corsAuthHandler = (): Middleware => {
 			ctx.set('Access-Control-Allow-Credentials', 'true');
 		}
 
-		ctx.set('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+		ctx.set('Access-Control-Allow-Headers', 'Authorization, Content-Type, X-Globalping-Preview');
 		ctx.set('Access-Control-Expose-Headers', exposeHeaders);
 		ctx.set('Vary', 'Accept-Encoding, Origin');
 

@@ -4,9 +4,9 @@ info:
   summary: The public Globalping API.
   description: |
     The Globalping API allows you to monitor, debug, and benchmark your internet infrastructure using a globally distributed network of probes.
-    The supported test types are ping, traceroute, MTR, DNS resolve, and HTTP.
+    It supports ping, traceroute, MTR, DNS, and HTTP measurements.
 
-    The API is public, free to use, and doesn't require authentication, but it implements rate limits to ensure fair usage and reliability.
+    The API is public, free to use, and doesn't require authentication for most measurements\*, but it implements rate limits to ensure fair usage and reliability.
     Authenticated users get higher free limits and may run additional tests by spending credits.
     Sign up on the [Globalping Dashboard](https://dash.globalping.io/) to enjoy the higher limits.
 
@@ -17,14 +17,16 @@ info:
     | Operation | Unauthenticated user | Authenticated user |
     |---|---|---|
     | **Measurements** |||
-    | Create a measurement | 250 free tests/hour<br/>50 probes/measurement | 500 free tests/hour*<br/>500 probes/measurement |
+    | Create a measurement | 250 free tests/hour\*<br/>50 probes/measurement | 500 free tests/hour\*\*<br/>500 probes/measurement |
     | Get a measurement by ID | 2 requests/second/measurement | 2 requests/second/measurement |
     | **Probes** |||
     | List probes currently online | no limit | no limit |
     | **Limits** |||
     | Get current rate limits | no limit | no limit |
 
-    \*Additional measurements may be created by spending credits. Each test above the limit costs one credit. Learn more about credits on the [Globalping website](https://globalping.io/credits).
+    \*HTTP measurements with custom path, query, or headers require authentication.
+
+    \*\*Additional measurements may be created by spending credits. Each test above the limit costs one credit. Learn more about credits on the [Globalping website](https://globalping.io/credits).
 
     ## Client guidelines
 
@@ -37,6 +39,31 @@ info:
     - Set a `User-Agent` header. We recommend that you follow the format and approach [used here](https://github.com/jsdelivr/data.jsdelivr.com/blob/60c5154d26c403ba9dd403a8ddc5e42a31931f0d/config/default.js#L9).
     - Set an `Accept-Encoding` header with a value of either `br` (preferred) or `gzip`, depending on what your client can support. Compression has a significant impact on the response size.
     - Implement ETag-based client-side caching using the `ETag`/`If-None-Match` headers when requesting the measurement status.
+
+    ### Handling API changes
+
+    We aim to keep the API stable, but as Globalping evolves, some breaking changes may be unavoidable.
+    When they are, we announce them well in advance.
+    If you're building an app on top of the API, we recommend signing up on the [Globalping Dashboard](https://dash.globalping.io/)
+    so we can reach you about important changes.
+
+    If an upcoming change affects your requests, the responses will also warn about it using standard HTTP headers:
+
+    - `Deprecation` - the request relies on deprecated behavior that may change or be removed in the future.
+    - `Sunset` - when that behavior is planned to stop working.
+    - `Link` with `rel="deprecation"` or `rel="sunset"` - where to find more information about the change, optionally with a short summary in its `title`.
+      Each change has its own URL, so you can use it to deduplicate warnings.
+
+    The `Link` header may also include an optional `audience` attribute, a space-separated list of who needs to act:
+
+    - `developers` - the developers of the integration, e.g., to update its code.
+    - `users` - the end users of the integration, e.g., to change its configuration.
+
+    If `audience` is missing or has no recognized value, the warning is meant for `developers`.
+
+    We recommend logging all these warnings, so you can update your app before the change takes effect.
+    Warnings meant for `users` should also be shown in your app's interface, with the documentation link.
+    If users install your app themselves, such as a CLI or a plugin, consider also showing developer-only warnings that have a `Sunset` date, and suggest updating to a newer version.
   version: 1.0.0
   termsOfService: https://github.com/jsdelivr/globalping
   contact:
@@ -97,6 +124,8 @@ paths:
           $ref: 'components/responses.yaml#/components/responses/measurements202'
         '400':
           $ref: 'components/responses.yaml#/components/responses/400'
+        '401':
+          $ref: 'components/responses.yaml#/components/responses/401'
         '403':
           $ref: 'components/responses.yaml#/components/responses/403'
         '422':

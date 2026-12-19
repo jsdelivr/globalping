@@ -59,6 +59,8 @@ jobs:
           --health-retries 5
 
     steps:
+      - name: Check runner IPv6
+        run: ip -6 addr show scope global | grep inet6 | grep -qv 'inet6 fd'
       - uses: actions/checkout@v7
       - uses: ubicloud/setup-node@v4
         with:

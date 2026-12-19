@@ -21,7 +21,7 @@ export const errorHandlerMw: ExtendedMiddleware = async (ctx, next) => {
 					...error['params'] ? { params: error['params'] as Record<string, string> } : {},
 				},
 				links: {
-					documentation: ctx.getDocsLink(),
+					documentation: error['documentation'] as string ?? ctx.getDocsLink(),
 				},
 			};
 

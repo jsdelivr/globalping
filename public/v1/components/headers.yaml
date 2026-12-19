@@ -46,3 +46,8 @@ components:
       required: true
       schema:
         type: integer
+    WwwAuthenticate:
+      description: The authentication scheme to use. Returned with the `authentication_required` error.
+      required: false
+      schema:
+        type: string

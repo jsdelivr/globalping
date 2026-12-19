@@ -46,6 +46,44 @@ components:
                     measurement: '\"measurement\" does not match any of the allowed types'
                 links:
                   documentation: https://globalping.io/docs/api.globalping.io#post-/v1/measurements
+    '401':
+      description: |
+        If the request's credentials are invalid, or an anonymous request uses options that require authentication, the API returns status `401 Unauthorized` and a body containing more information about the error.
+      headers:
+        WWW-Authenticate:
+          $ref: 'headers.yaml#/components/headers/WwwAuthenticate'
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - error
+            properties:
+              error:
+                type: object
+                required:
+                  - type
+                  - message
+                properties:
+                  type:
+                    type: string
+                  message:
+                    type: string
+              links:
+                type: object
+                properties:
+                  documentation:
+                    type: string
+                    format: uri
+                    description: A link to more information about the error.
+          examples:
+            json:
+              value:
+                error:
+                  type: authentication_required
+                  message: 'Authentication is required for HTTP measurements with custom path and query. Learn more: https://blog.globalping.io/http-measurements-authentication/'
+                links:
+                  documentation: https://blog.globalping.io/http-measurements-authentication/
     '404':
       description: |
         If the API couldn't find the requested resource, it returns status `404 Not Found`

@@ -53,6 +53,9 @@ type DProbe = {
 	nodeVersion: string;
 	hardwareDevice: string | null;
 	hardwareDeviceFirmware: string | null;
+	imageNodeVersion: string | null;
+	debianVersion: string | null;
+	arch: string | null;
 	country: string;
 	countryName: string;
 	city: string;
@@ -162,6 +165,15 @@ export class AdoptedProbes {
 		},
 		hardwareDeviceFirmware: {
 			probeField: 'hardwareDeviceFirmware',
+		},
+		imageNodeVersion: {
+			probeField: 'hostInfo.imageNodeVersion',
+		},
+		debianVersion: {
+			probeField: 'hostInfo.debianVersion',
+		},
+		arch: {
+			probeField: 'hostInfo.arch',
 		},
 		systemTags: {
 			probeField: 'tags',
@@ -885,7 +897,7 @@ export class AdoptedProbes {
 		return `u-${defaultPrefix}`;
 	}
 
-	static formatProbeAsDProbe (probe: SocketProbe): Omit<DProbe, 'id' | 'lastSyncDate' | 'defaultPrefix' | 'deprecatedPrefix' | 'publicProbes' | 'adoptionToken' | 'extraAdoptionTokens' | 'settings'> {
+	static formatProbeAsDProbe (probe: SocketProbe): Omit<DProbe, 'id' | 'lastSyncDate' | 'defaultPrefix' | 'deprecatedPrefix' | 'publicProbes' | 'adoptionToken' | 'extraAdoptionTokens' | 'settings' | 'imageNodeVersion' | 'debianVersion' | 'arch'> {
 		return {
 			accountId: null,
 			ip: probe.ipAddress,
