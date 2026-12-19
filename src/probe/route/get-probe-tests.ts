@@ -27,7 +27,7 @@ export const registerGetProbeTestsRoute = (router: ExtendedRouter, context: IoCo
 
 		ctx.body = {
 			tests: runs,
-			cursor: oldestRun ? formatCursor(oldestRun) : null,
+			oldestCursor: oldestRun ? formatCursor(oldestRun) : null,
 			liveCursor,
 			hasOlder,
 		};

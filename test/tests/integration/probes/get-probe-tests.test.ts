@@ -111,7 +111,7 @@ describe('Get Probe Tests', () => {
 
 		expect(await getTestsWithoutLiveCursor()).to.deep.equal({
 			tests: runs.map(toTest),
-			cursor: toCursor(runs[2]!),
+			oldestCursor: toCursor(runs[2]!),
 			hasOlder: false,
 		});
 	});
@@ -131,7 +131,7 @@ describe('Get Probe Tests', () => {
 		const expectTests = async (query: string, expectedRuns: Run[]) => {
 			expect(await getTestsWithoutLiveCursor(query), query).to.deep.equal({
 				tests: expectedRuns.map(toTest),
-				cursor: expectedRuns.length ? toCursor(expectedRuns.at(-1)!) : null,
+				oldestCursor: expectedRuns.length ? toCursor(expectedRuns.at(-1)!) : null,
 				hasOlder: false,
 			});
 		};
@@ -158,10 +158,10 @@ describe('Get Probe Tests', () => {
 		await insertRuns(runs);
 
 		const readPages = async (filter: string) => {
-			const pages: Array<{ tests: unknown[]; cursor: string | null; hasOlder: boolean }> = [];
+			const pages: Array<{ tests: unknown[]; oldestCursor: string | null; hasOlder: boolean }> = [];
 
 			do {
-				const before = pages.length ? `&before=${pages.at(-1)!.cursor}` : '';
+				const before = pages.length ? `&before=${pages.at(-1)!.oldestCursor}` : '';
 				pages.push(await getTests(`${filter}${before}`));
 			} while (pages.at(-1)!.hasOlder);
 
@@ -174,7 +174,7 @@ describe('Get Probe Tests', () => {
 
 		const pages = await readPages('types=ping');
 		expect(pages.map(page => page.tests.length)).to.deep.equal([ 100, 100, 50 ]);
-		expect(pages.map(page => page.cursor)).to.deep.equal([ sortedRuns[99]!, sortedRuns[199]!, sortedRuns[249]! ].map(toCursor));
+		expect(pages.map(page => page.oldestCursor)).to.deep.equal([ sortedRuns[99]!, sortedRuns[199]!, sortedRuns[249]! ].map(toCursor));
 		expect(pages.flatMap(page => page.tests)).to.deep.equal(sortedRuns.map(toTest));
 
 		const finishedPages = await readPages('outcomes=finished');
@@ -211,7 +211,7 @@ describe('Get Probe Tests', () => {
 
 		expect(await getTestsWithoutLiveCursor(`after=${liveCursor}`)).to.deep.equal({
 			tests: [ runs[0]!, lateRun, runs[1]! ].map(toTest),
-			cursor: toCursor(runs[1]!),
+			oldestCursor: toCursor(runs[1]!),
 			hasOlder: false,
 		});
 
@@ -231,10 +231,10 @@ describe('Get Probe Tests', () => {
 		const after = `${now - MINUTE - 149_000}`;
 
 		const newest = await getTestsWithoutLiveCursor(`after=${after}`);
-		expect(newest).to.deep.equal({ tests: runs.slice(0, 100).map(toTest), cursor: toCursor(runs[99]!), hasOlder: true });
+		expect(newest).to.deep.equal({ tests: runs.slice(0, 100).map(toTest), oldestCursor: toCursor(runs[99]!), hasOlder: true });
 
-		const older = await getTestsWithoutLiveCursor(`after=${after}&before=${newest['cursor']}`);
-		expect(older).to.deep.equal({ tests: runs.slice(100).map(toTest), cursor: toCursor(runs[149]!), hasOlder: false });
+		const older = await getTestsWithoutLiveCursor(`after=${after}&before=${newest['oldestCursor']}`);
+		expect(older).to.deep.equal({ tests: runs.slice(100).map(toTest), oldestCursor: toCursor(runs[149]!), hasOlder: false });
 	});
 
 	it('finds the tests whose measurement id contains the search text', async () => {
@@ -264,8 +264,8 @@ describe('Get Probe Tests', () => {
 	it('accepts the lowest and the highest cursor', async () => {
 		await insertRuns([{ timestamp: now - MINUTE, measurementId: 'measurement1', testId: 0, testType: 'ping', outcome: 'finished' }]);
 
-		expect(await getTestsWithoutLiveCursor('before=1000000000000_0')).to.deep.equal({ tests: [], cursor: null, hasOlder: false });
-		expect(await getTestsWithoutLiveCursor('before=1000000000000')).to.deep.equal({ tests: [], cursor: null, hasOlder: false });
+		expect(await getTestsWithoutLiveCursor('before=1000000000000_0')).to.deep.equal({ tests: [], oldestCursor: null, hasOlder: false });
+		expect(await getTestsWithoutLiveCursor('before=1000000000000')).to.deep.equal({ tests: [], oldestCursor: null, hasOlder: false });
 		expect((await getTests(`before=9999999999999_${'z'.repeat(32)}`)).tests).to.have.length(1);
 		expect((await getTests('before=9999999999999')).tests).to.have.length(1);
 		expect((await getTests('after=1000000000000')).tests).to.have.length(1);
