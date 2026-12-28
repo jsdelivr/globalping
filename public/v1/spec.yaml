@@ -37,7 +37,7 @@ info:
     ### General guidelines for non-browser-based apps:
 
     - Set a `User-Agent` header. We recommend that you follow the format and approach [used here](https://github.com/jsdelivr/data.jsdelivr.com/blob/60c5154d26c403ba9dd403a8ddc5e42a31931f0d/config/default.js#L9).
-    - Set an `Accept-Encoding` header with a value of either `br` (preferred) or `gzip`, depending on what your client can support. Compression has a significant impact on the response size.
+    - Set an `Accept-Encoding` header with the encodings your client can decode. We recommend supporting at least Brotli and Zstandard (`Accept-Encoding: br, zstd`).
     - Implement ETag-based client-side caching using the `ETag`/`If-None-Match` headers when requesting the measurement status.
 
     ### Handling API changes
