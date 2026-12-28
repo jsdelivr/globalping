@@ -41,6 +41,7 @@ import { blacklist } from './middleware/blacklist.js';
 import { registerGetProbeLogsRoute } from '../../probe/route/get-probe-logs.js';
 import { registerGetProbeLogScopesRoute } from '../../probe/route/get-probe-log-scopes.js';
 import { registerGetProbeStatsRoute } from '../../probe/route/get-probe-stats.js';
+import { registerGetProbeTestsRoute } from '../../probe/route/get-probe-tests.js';
 import { registerRestartProbeRoute } from '../../probe/route/restart-probe.js';
 import { captureMiddlewareChainSpan, captureMiddlewareSpan } from '../metrics.js';
 import type { IoContext } from '../server.js';
@@ -92,6 +93,8 @@ export const getHttpServer = (ioContext: IoContext) => {
 	registerGetProbeLogScopesRoute(apiRouter);
 	// GET /probes/:id/stats
 	registerGetProbeStatsRoute(apiRouter, ioContext);
+	// GET /probes/:id/tests
+	registerGetProbeTestsRoute(apiRouter, ioContext);
 	// POST /probes/:id/restart
 	registerRestartProbeRoute(apiRouter, ioContext);
 	// POST /send-code
